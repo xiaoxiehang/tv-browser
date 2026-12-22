@@ -1,40 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 暗夜沉浸：深色 TV 主题（10-foot 暗光客厅） -->
-    <color name="bg">#0B0E14</color>
-    <color name="bg_top">#12161F</color>
-    <color name="card">#171C28</color>
-    <color name="card_border">#232A3B</color>
-    <color name="card_pressed">#1F2534</color>
-    <color name="focus_ring">#FF385C</color>
-    <color name="ink">#F2F4F8</color>
-    <color name="muted">#9AA3B2</color>
-    <color name="faint">#6B7280</color>
-    <color name="brand">#FF385C</color>
-    <color name="brand_dark">#D9325A</color>
-    <color name="accent">#FF385C</color>
-    <color name="accent_dark">#D9325A</color>
+    <!-- 暗房聚光（Darkroom Spotlight）：与 1.xiaojj.pro 统一的电影感 TV 色彩系统 -->
+    <color name="bg">#06070A</color>
+    <color name="bg_stage">#0B0A09</color>
+    <color name="bg_top">#0D0C0B</color>
 
-    <!-- 快捷操作图标：四色微 tint 体系（深色版） -->
-    <color name="tile_pink_bg">#3E1C26</color>
-    <color name="tile_blue_bg">#1A2C4E</color>
-    <color name="tile_orange_bg">#4A3418</color>
-    <color name="tile_violet_bg">#342458</color>
-    <color name="action_blue">#78AAFF</color>
-    <color name="action_orange">#FFBE6E</color>
-    <color name="action_violet">#BE96FF</color>
+    <!-- 静息与获焦平面（暖墨炭色，绝无冷蓝灰） -->
+    <color name="surface">#12110F</color>
+    <color name="surface_focus">#1A1714</color>
+    <color name="surface_pressed">#221D19</color>
+    <color name="card">#12110F</color>
+    <color name="card_border">#24EFE9DD</color>
+    <color name="card_pressed">#221D19</color>
 
-    <!-- 书签字母砖：6 组底色/字色（深色版） -->
-    <color name="tile0_bg">#3E1C26</color>
-    <color name="tile0_fg">#FF7896</color>
-    <color name="tile1_bg">#1A2C4E</color>
-    <color name="tile1_fg">#78AAFF</color>
-    <color name="tile2_bg">#1A3E2C</color>
-    <color name="tile2_fg">#6ED296</color>
-    <color name="tile3_bg">#4A3418</color>
-    <color name="tile3_fg">#FFBE6E</color>
-    <color name="tile4_bg">#342458</color>
-    <color name="tile4_fg">#BE96FF</color>
-    <color name="tile5_bg">#18423C</color>
-    <color name="tile5_fg">#6EDCCB</color>
+    <!-- 暖白与暖石字体层级 -->
+    <color name="ink">#EFE9DD</color>
+    <color name="ink_on_accent">#06070A</color>
+    <color name="muted">#A0988B</color>
+    <color name="faint">#6B645B</color>
+
+    <!-- 发丝线体系 -->
+    <color name="hairline">#24EFE9DD</color>
+    <color name="hairline_subtle">#14EFE9DD</color>
+    <color name="hairline_strong">#45EFE9DD</color>
+
+    <!-- 朱红单一强调：面积小、位置准 -->
+    <color name="brand">#FF5A1F</color>
+    <color name="brand_dark">#D44512</color>
+    <color name="accent">#FF5A1F</color>
+    <color name="accent_dark">#D44512</color>
+    <color name="focus_ring">#FF5A1F</color>
+    <color name="focus_halo">#33FF5A1F</color>
+    <color name="focus_halo_soft">#1AFF5A1F</color>
+
+    <!-- 浮层与遮罩 -->
+    <color name="hud_bg">#F00B0A09</color>
+    <color name="scrim_dark">#E606070A</color>
+    <color name="scrim_mid">#8806070A</color>
+    <color name="qr_paper">#EFE9DD</color>
 </resources>

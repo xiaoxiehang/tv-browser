@@ -5,54 +5,345 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>鸡仔浏览器 · 手机遥控</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#0B0E17;color:#F1F0EB;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:20px;max-width:480px;margin:0 auto}
-h1{font-size:20px;margin:4px 0 2px}
-#status{font-size:13px;color:#8B93B0;margin-bottom:16px}
-#status.ok{color:#4ade80}#status.err{color:#f87171}
-.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:0 auto 20px}
-.pad button{aspect-ratio:1;border-radius:16px;border:1px solid #232B45;background:#1A2138;color:#F1F0EB;font-size:26px}
-.pad button:active{background:#FF385C}
-.row{display:flex;gap:10px;margin-bottom:12px}
-.row input{flex:1;background:#1A2138;border:1px solid #232B45;color:#F1F0EB;border-radius:12px;padding:14px;font-size:16px;min-width:0}
-.row button{background:#FF385C;border:none;color:#fff;border-radius:12px;padding:0 20px;font-size:16px;font-weight:700}
-label{font-size:13px;color:#8B93B0;display:block;margin:14px 0 6px}
-.hint{font-size:12px;color:#8B93B0;margin-top:20px;line-height:1.8;text-align:center}
+:root {
+  --void: #06070a;
+  --stage: #0b0a09;
+  --surface: #12110f;
+  --surface-press: #1d1815;
+  --ink: #efe9dd;
+  --ink-dark: #06070a;
+  --muted: #a0988b;
+  --faint: #6b645b;
+  --hairline: rgba(239, 233, 221, 0.14);
+  --hairline-strong: rgba(239, 233, 221, 0.28);
+  --accent: #ff5a1f;
+  --accent-dark: #d44512;
+  --accent-halo: rgba(255, 90, 31, 0.22);
+  --ok: #5cc98a;
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--void);
+  color: var(--ink);
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif;
+  background:
+    radial-gradient(ellipse 90% 38% at 50% -8%, rgba(255, 90, 31, 0.11), rgba(239, 233, 221, 0.03) 48%, transparent 76%),
+    linear-gradient(180deg, var(--stage) 0%, var(--void) 48%);
+  padding: 22px 20px 36px;
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+/* 顶部报头栏 */
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+.eyebrow {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+h1 {
+  margin: 0;
+  font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  line-height: 1.2;
+}
+#status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+#status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+  flex-shrink: 0;
+}
+#status.ok {
+  color: var(--ink);
+  border-color: rgba(92, 201, 138, 0.35);
+}
+#status.ok::before {
+  background: var(--ok);
+  box-shadow: 0 0 8px rgba(92, 201, 138, 0.55);
+}
+#status.err {
+  color: var(--accent);
+  border-color: rgba(255, 90, 31, 0.42);
+}
+#status.err::before {
+  background: var(--accent);
+}
+
+/* 雕塑感暗房方向盘 */
+.dial-wrap {
+  margin: 26px auto 18px;
+  width: 268px;
+  height: 268px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 90, 31, 0.06) 0%, var(--stage) 58%, var(--surface) 100%);
+  border: 1px solid var(--hairline-strong);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 12px;
+  gap: 8px;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.65);
+}
+.dial-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--hairline);
+  pointer-events: none;
+}
+.dial-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font-size: 20px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  user-select: none;
+}
+.dial-btn:active {
+  transform: scale(0.92);
+  background: var(--surface-press);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.dial-ok {
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+  color: var(--ink);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  box-shadow: 0 0 22px var(--accent-halo);
+}
+.dial-ok:active {
+  transform: scale(0.93);
+  background: var(--accent);
+  color: var(--ink-dark);
+}
+
+/* 返回 / 主页双胶囊 */
+.util-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  max-width: 288px;
+  margin: 0 auto 26px;
+}
+.util-btn {
+  height: 48px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.util-btn:active {
+  transform: scale(0.96);
+  background: var(--surface-press);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* 表单输入区块 */
+.section {
+  padding-top: 18px;
+  border-top: 1px solid var(--hairline);
+  margin-bottom: 18px;
+}
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+.label-row .idx {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--accent);
+}
+label {
+  font-size: 13px;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.row input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0 18px;
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.row input::placeholder {
+  color: var(--faint);
+}
+.row input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.16);
+}
+.row button {
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.row button:active {
+  transform: scale(0.95);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.row button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink-dark);
+  font-weight: 700;
+}
+.row button.primary:active {
+  background: var(--accent-dark);
+  border-color: var(--accent-dark);
+  color: var(--ink-dark);
+}
+
+.hint {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--faint);
+  line-height: 1.9;
+  text-align: center;
+  letter-spacing: 0.04em;
+}
 </style>
 </head>
 <body>
-<h1>🐤 手机遥控</h1>
-<div id="status">连接中…</div>
+<header class="head">
+  <div>
+    <div class="eyebrow">TV COMPANION // REMOTE</div>
+    <h1>手机遥控</h1>
+  </div>
+  <div id="status">连接中…</div>
+</header>
 
-<div class="pad">
-  <span></span><button data-k="DPAD_UP">▲</button><span></span>
-  <button data-k="DPAD_LEFT">◀</button><button data-k="ENTER">OK</button><button data-k="DPAD_RIGHT">▶</button>
-  <span></span><button data-k="DPAD_DOWN">▼</button><span></span>
-</div>
-<div class="pad" style="grid-template-columns:1fr 1fr;max-width:300px">
-  <button data-k="BACK" style="font-size:18px">↩ 返回</button>
-  <button id="homeK" style="font-size:18px">🏠 主页</button>
-</div>
-
-<label>在电视上输入文字（手机键盘打字）</label>
-<div class="row">
-  <input id="txt" placeholder="比如搜索关键词">
-  <button id="sendTxt">发送</button>
-</div>
-
-<label>在电视上打开网址</label>
-<div class="row">
-  <input id="url" placeholder="https://…" inputmode="url">
-  <button id="sendUrl">打开</button>
+<div class="dial-wrap" role="group" aria-label="方向键">
+  <span></span>
+  <button class="dial-btn" data-k="DPAD_UP" aria-label="上">▲</button>
+  <span></span>
+  <button class="dial-btn" data-k="DPAD_LEFT" aria-label="左">◀</button>
+  <button class="dial-btn dial-ok" data-k="ENTER" aria-label="确定">OK</button>
+  <button class="dial-btn" data-k="DPAD_RIGHT" aria-label="右">▶</button>
+  <span></span>
+  <button class="dial-btn" data-k="DPAD_DOWN" aria-label="下">▼</button>
+  <span></span>
 </div>
 
-<label>投屏视频到电视（自动全屏播放）</label>
-<div class="row">
-  <input id="castUrl" placeholder="视频页面地址 https://…" inputmode="url">
-  <button id="sendCast">投屏</button>
+<div class="util-row">
+  <button class="util-btn" data-k="BACK">返回</button>
+  <button class="util-btn" id="homeK">主页</button>
 </div>
 
-<div class="hint">手机和电视需在同一 Wi-Fi（或同一 Tailscale 网络）下<br>方向键也可直接遥控电视端焦点</div>
+<div class="section">
+  <div class="label-row">
+    <label for="txt">在电视上输入文字（手机键盘打字）</label>
+    <span class="idx">01 // TEXT</span>
+  </div>
+  <div class="row">
+    <input id="txt" placeholder="输入搜索关键词或文本">
+    <button id="sendTxt">发送</button>
+  </div>
+</div>
+
+<div class="section">
+  <div class="label-row">
+    <label for="url">在电视上打开网址</label>
+    <span class="idx">02 // OPEN</span>
+  </div>
+  <div class="row">
+    <input id="url" placeholder="https://…" inputmode="url">
+    <button id="sendUrl">打开</button>
+  </div>
+</div>
+
+<div class="section">
+  <div class="label-row">
+    <label for="castUrl">投屏视频到电视（自动全屏播放）</label>
+    <span class="idx">03 // CAST</span>
+  </div>
+  <div class="row">
+    <input id="castUrl" placeholder="视频页面地址 https://…" inputmode="url">
+    <button id="sendCast" class="primary">投屏</button>
+  </div>
+</div>
+
+<div class="hint">手机和电视需在同一 Wi-Fi（或同一 Tailscale 网络）下<br>方向键可直接遥控电视端焦点与虚拟光标</div>
 
 <script>
 const q = new URLSearchParams(location.search);
@@ -67,8 +358,8 @@ function connect() {
   ws.onopen = () => ws.send(JSON.stringify({type:'auth', code}));
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.type === 'authed') { status.textContent = '● 已连接，可以遥控了'; status.className = 'ok'; }
-    if (m.type === 'auth_failed') { status.textContent = '配对码错误，请重新扫码'; status.className = 'err'; }
+    if (m.type === 'authed') { status.textContent = '已连接'; status.className = 'ok'; }
+    if (m.type === 'auth_failed') { status.textContent = '配对码错误'; status.className = 'err'; }
   };
   ws.onclose = () => { status.textContent = '连接断开，3 秒后重连…'; status.className = 'err'; setTimeout(connect, 3000); };
   ws.onerror = () => ws.close();
@@ -77,18 +368,24 @@ document.querySelectorAll('[data-k]').forEach(b => {
   b.onclick = () => ws && ws.send(JSON.stringify({type:'key', key:b.dataset.k}));
 });
 document.getElementById('homeK').onclick = () => ws && ws.send(JSON.stringify({type:'key', key:'HOME'}));
-document.getElementById('sendTxt').onclick = () => {
+const sendTxt = () => {
   const v = document.getElementById('txt').value;
   if (v && ws) ws.send(JSON.stringify({type:'text', text:v}));
 };
-document.getElementById('sendUrl').onclick = () => {
+const sendUrl = () => {
   const v = document.getElementById('url').value.trim();
   if (v && ws) ws.send(JSON.stringify({type:'open', url:v}));
 };
-document.getElementById('sendCast').onclick = () => {
+const sendCast = () => {
   const v = document.getElementById('castUrl').value.trim();
   if (v && ws) ws.send(JSON.stringify({type:'cast', url:v}));
 };
+document.getElementById('sendTxt').onclick = sendTxt;
+document.getElementById('sendUrl').onclick = sendUrl;
+document.getElementById('sendCast').onclick = sendCast;
+document.getElementById('txt').addEventListener('keydown', e => { if (e.key === 'Enter') sendTxt(); });
+document.getElementById('url').addEventListener('keydown', e => { if (e.key === 'Enter') sendUrl(); });
+document.getElementById('castUrl').addEventListener('keydown', e => { if (e.key === 'Enter') sendCast(); });
 connect();
 </script>
 </body>

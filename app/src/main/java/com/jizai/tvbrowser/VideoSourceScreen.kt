@@ -1,11 +1,12 @@
 package com.jizai.tvbrowser
 
-import android.app.AlertDialog
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -17,10 +18,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * 视频源页：源管理 + 内容宫格 + 详情弹窗。
+ * 视频源页（暗房放映厅）：源管理胶囊轨 + 电影海报画廊 + 暗房详情弹窗。
  * - 源配置 JSON 存在本地；只支持合法视频源。
- * - tmdb 类型走 TMDB 官方 API（Key 用户自己填）；json 类型按 { list:[{title,cover,url,desc}] } 约定解析。
- * - 点击内容用现有 WebView 打开播放页。
+ * - tmdb 类型走 TMDB 官方 API（Key 用户自己填）；json 类型按 { list:[{title,cover,url,desc}] } 解析；
+ *   m3u 类型按分组展示直播频道并进 ExoPlayer 播放。
  */
 class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
 
@@ -58,29 +59,30 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
         sources.forEachIndexed { i, s ->
             sourceRow.addView(makeSourceChip(s, i))
         }
-        // ＋ 添加源：图标 + 文字
+        // ＋ 添加源：暗房发丝线胶囊 + 朱红加号
         val add = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.bg_card)
+            setBackgroundResource(R.drawable.bg_capsule)
             isFocusable = true
             isClickable = true
-            elevation = dp(2).toFloat()
-            setPadding(dp(28), dp(20), dp(32), dp(20))
+            setPadding(dp(24), dp(14), dp(28), dp(14))
         }
         add.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(dp(8), dp(8), dp(8), dp(8)) }
+        ).apply { setMargins(0, dp(4), dp(12), dp(4)) }
         add.addView(ImageView(act).apply {
             setImageResource(R.drawable.ic_add)
-            setColorFilter(act.getColor(R.color.brand))
-            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
+            setColorFilter(act.getColor(R.color.accent))
+            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
         })
         add.addView(TextView(act).apply {
             text = "添加源"
-            textSize = 20f
-            setTextColor(0xFFFF385C.toInt())
+            textSize = 18f
+            setTypeface(typeface, Typeface.BOLD)
+            letterSpacing = 0.04f
+            setTextColor(act.getColor(R.color.accent))
             setPadding(dp(10), 0, 0, 0)
         })
         FocusKit.lift(add, 1.05f)
@@ -95,26 +97,49 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
     }
 
     private fun makeSourceChip(s: VideoSource, i: Int): View {
+        val active = (i == currentIndex)
         val chip = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.bg_card)
+            setBackgroundResource(if (active) R.drawable.bg_capsule_active else R.drawable.bg_capsule)
             isFocusable = true
             isClickable = true
-            elevation = dp(2).toFloat()
-            setPadding(dp(28), dp(20), dp(28), dp(20))
+            setPadding(dp(24), dp(14), dp(24), dp(14))
         }
         chip.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(dp(8), dp(8), dp(8), dp(8)) }
-        chip.addView(TextView(act).apply {
+        ).apply { setMargins(0, dp(4), dp(12), dp(4)) }
+
+        if (active) {
+            chip.addView(View(act).apply {
+                setBackgroundResource(R.drawable.bg_dot_vermilion)
+                layoutParams = LinearLayout.LayoutParams(dp(7), dp(7)).apply {
+                    marginEnd = dp(10)
+                }
+            })
+        }
+
+        val labelTv = TextView(act).apply {
             text = (if (s.enabled) "" else "（停用）") + s.name
-            textSize = 20f
-            setTextColor(if (i == currentIndex) 0xFFFF385C.toInt() else act.getColor(R.color.ink))
+            textSize = 18f
+            setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
+            setTextColor(
+                when {
+                    !s.enabled -> act.getColor(R.color.faint)
+                    active -> act.getColor(R.color.ink)
+                    else -> act.getColor(R.color.muted)
+                }
+            )
             maxLines = 1
-        })
-        FocusKit.lift(chip, 1.05f)
+        }
+        chip.addView(labelTv)
+
+        FocusKit.lift(chip, 1.05f) { focused ->
+            if (s.enabled && !active) {
+                labelTv.setTextColor(act.getColor(if (focused) R.color.ink else R.color.muted))
+            }
+        }
         chip.setOnClickListener {
             if (!s.enabled) {
                 Toast.makeText(act, "该源已停用，长按可重新启用", Toast.LENGTH_SHORT).show()
@@ -129,10 +154,17 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
 
     private fun showManageMenu(i: Int) {
         val s = store.list().getOrNull(i) ?: return
-        val items = arrayOf("编辑", if (s.enabled) "停用" else "启用", "删除")
-        AlertDialog.Builder(act)
-            .setTitle(s.name)
-            .setItems(items) { _, which ->
+        val items = listOf(
+            "编辑" to "MODIFY CONFIG",
+            (if (s.enabled) "停用" else "启用") to (if (s.enabled) "DISABLE SOURCE" else "ENABLE SOURCE"),
+            "删除" to "REMOVE SOURCE"
+        )
+        DarkroomDialog.showList(
+            ctx = act,
+            eyebrow = "SOURCES // MANAGE",
+            title = s.name,
+            items = items,
+            onSelect = { which ->
                 when (which) {
                     0 -> showEditDialog(i)
                     1 -> {
@@ -140,19 +172,24 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
                         if (!s.enabled) currentIndex = i
                         refreshSources()
                     }
-                    2 -> AlertDialog.Builder(act)
-                        .setTitle("删除视频源？")
-                        .setMessage("「${s.name}」")
-                        .setPositiveButton("删除") { _, _ ->
+                    2 -> DarkroomDialog.show(
+                        ctx = act,
+                        eyebrow = "SOURCES // REMOVE",
+                        title = "删除视频源？",
+                        message = "「${s.name}」",
+                        positiveText = "删除",
+                        onPositive = { dlg ->
                             store.remove(i)
                             if (currentIndex == i) currentIndex = -1
                             refreshSources()
-                        }
-                        .setNegativeButton("取消", null)
-                        .show()
+                            dlg.dismiss()
+                        },
+                        negativeText = "取消"
+                    )
                 }
-            }
-            .show()
+            },
+            negativeText = "关闭"
+        )
     }
 
     // ---------- 添加 / 编辑源 ----------
@@ -161,18 +198,27 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
         var type = existing?.type?.takeIf { it in setOf("tmdb", "json", "m3u") } ?: "tmdb"
         val layout = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(48), dp(24), dp(48), dp(8))
+            clipChildren = false
+            clipToPadding = false
         }
-        val nameEt = styledInput("源名称（比如：TMDB 热门电影）", existing?.name ?: "")
+        val nameEt = DarkroomDialog.styledInput(act, "源名称（比如：TMDB 热门电影）", existing?.name ?: "")
         val typeBtn = TextView(act).apply {
-            textSize = 20f
-            setTextColor(0xFFFF385C.toInt())
-            setPadding(0, dp(16), 0, dp(8))
+            textSize = 18f
+            setTextColor(act.getColor(R.color.ink))
+            setBackgroundResource(R.drawable.bg_capsule)
+            isFocusable = true
+            isClickable = true
+            setPadding(dp(22), dp(14), dp(22), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, dp(10), 0, dp(10)) }
+            FocusKit.lift(this, 1.04f)
         }
-        val urlEt = styledInput(
-            "接口地址", existing?.apiUrl ?: "https://api.themoviedb.org/3"
+        val urlEt = DarkroomDialog.styledInput(
+            act, "接口地址", existing?.apiUrl ?: "https://api.themoviedb.org/3"
         )
-        val keyEt = styledInput("API Key（TMDB 在 themoviedb.org 申请）", existing?.apiKey ?: "")
+        val keyEt = DarkroomDialog.styledInput(act, "API Key（TMDB 在 themoviedb.org 申请）", existing?.apiKey ?: "")
         fun refreshType() {
             typeBtn.text = "类型：${
                 when (type) {
@@ -180,7 +226,7 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
                     "json" -> "通用 JSON"
                     else -> "M3U 直播"
                 }
-            }（点击切换）"
+            }（按确定切换）"
             urlEt.hint = when (type) {
                 "tmdb" -> "接口地址"
                 "json" -> "JSON 地址（返回 {\"list\":[…]}）"
@@ -204,19 +250,25 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
         layout.addView(keyEt)
         layout.addView(TextView(act).apply {
             text = "请只添加合法视频源"
-            textSize = 15f
+            textSize = 13f
+            FocusKit.applyMonoLabel(this, 0.08f)
             setTextColor(act.getColor(R.color.faint))
-            setPadding(0, dp(16), 0, 0)
+            setPadding(dp(4), dp(12), 0, 0)
         })
-        AlertDialog.Builder(act)
-            .setTitle(if (index < 0) "添加视频源" else "编辑视频源")
-            .setView(layout)
-            .setPositiveButton("保存") { _, _ ->
+
+        DarkroomDialog.show(
+            ctx = act,
+            eyebrow = if (index < 0) "SOURCES // NEW" else "SOURCES // EDIT",
+            title = if (index < 0) "添加视频源" else "编辑视频源",
+            content = layout,
+            widthDp = 620,
+            positiveText = "保存",
+            onPositive = { dlg ->
                 val name = nameEt.text.toString().trim()
                 val apiUrl = urlEt.text.toString().trim()
                 if (name.isEmpty() || apiUrl.isEmpty()) {
                     Toast.makeText(act, "名称和接口地址不能为空", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
+                    return@show
                 }
                 val s = VideoSource(name, type, apiUrl, keyEt.text.toString().trim(), true)
                 if (index < 0) {
@@ -224,27 +276,11 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
                     currentIndex = store.list().lastIndex
                 } else store.update(index, s)
                 refreshSources()
-            }
-            .setNegativeButton("取消", null)
-            .show()
-    }
-
-    private fun styledInput(hint: String, value: String = ""): EditText {
-        return EditText(act).apply {
-            this.hint = hint
-            setText(value)
-            textSize = 20f
-            setTextColor(act.getColor(R.color.ink))
-            setHintTextColor(act.getColor(R.color.faint))
-            setBackgroundResource(R.drawable.bg_search_idle)
-            setPadding(dp(24), dp(26), dp(24), dp(26))
-            val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            lp.setMargins(0, dp(10), 0, dp(10))
-            layoutParams = lp
-        }
+                dlg.dismiss()
+            },
+            negativeText = "取消",
+            focusView = nameEt
+        )
     }
 
     // ---------- 内容加载 ----------
@@ -274,23 +310,26 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
     private fun promptTmdbKey(i: Int, s: VideoSource) {
         contentTitle.text = s.name
         showEmpty("该源需要 TMDB API Key")
-        val et = styledInput("粘贴你的 TMDB API Key")
-        AlertDialog.Builder(act)
-            .setTitle("填写 API Key")
-            .setMessage("在 themoviedb.org 注册后免费获取")
-            .setView(LinearLayout(act).apply {
-                setPadding(dp(48), dp(16), dp(48), dp(8))
-                addView(et)
-            })
-            .setPositiveButton("保存") { _, _ ->
+        val et = DarkroomDialog.styledInput(act, "粘贴你的 TMDB API Key")
+        DarkroomDialog.show(
+            ctx = act,
+            eyebrow = "TMDB // API KEY",
+            title = "填写 API Key",
+            message = "在 themoviedb.org 注册后免费获取",
+            content = et,
+            widthDp = 580,
+            positiveText = "保存",
+            onPositive = { dlg ->
                 val key = et.text.toString().trim()
                 if (key.isNotEmpty()) {
                     store.update(i, s.copy(apiKey = key))
                     refreshSources()
                 }
-            }
-            .setNegativeButton("取消", null)
-            .show()
+                dlg.dismiss()
+            },
+            negativeText = "取消",
+            focusView = et
+        )
     }
 
     private fun showEmpty(msg: String) {
@@ -307,18 +346,40 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
         }
     }
 
-    /** M3U 频道：按 group-title 分组显示，无分组的放"全部" */
+    /** M3U 频道：按 group-title 分组显示，暗房放映目录标题样式 */
     private fun renderGroupedGrid(items: List<VideoItem>) {
         emptyView.visibility = View.GONE
         contentGrid.removeAllViews()
         val groups = items.groupBy { it.desc.ifBlank { "全部" } }
         groups.forEach { (group, list) ->
-            val header = TextView(act).apply {
-                text = "$group（${list.size}）"
-                textSize = 22f
-                setTextColor(0xFFFF385C.toInt())
-                setPadding(0, dp(20), 0, dp(8))
+            val header = LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(20), 0, dp(12))
             }
+            header.addView(View(act).apply {
+                setBackgroundColor(act.getColor(R.color.accent))
+                layoutParams = LinearLayout.LayoutParams(dp(3), dp(18)).apply {
+                    marginEnd = dp(12)
+                }
+            })
+            header.addView(TextView(act).apply {
+                text = group
+                textSize = 20f
+                setTextColor(act.getColor(R.color.ink))
+                FocusKit.applySerifDisplay(this, 0.05f)
+            })
+            header.addView(TextView(act).apply {
+                text = String.format("%02d", list.size)
+                textSize = 13f
+                setTextColor(act.getColor(R.color.faint))
+                FocusKit.applyMonoLabel(this, 0.14f)
+                setPadding(dp(14), 0, dp(16), 0)
+            })
+            header.addView(View(act).apply {
+                setBackgroundColor(act.getColor(R.color.hairline))
+                layoutParams = LinearLayout.LayoutParams(0, dp(1).coerceAtLeast(1), 1f)
+            })
             header.layoutParams = GridLayout.LayoutParams().apply {
                 columnSpec = GridLayout.spec(0, 4)
                 width = GridLayout.LayoutParams.MATCH_PARENT
@@ -333,46 +394,52 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
 
     private fun makeVideoCard(item: VideoItem, siblings: List<VideoItem>, pos: Int): View {
         val cols = 4
-        val gap = dp(24)
-        val cardW = (act.resources.displayMetrics.widthPixels - dp(128) - gap * (cols - 1)) / cols
+        val gap = dp(20)
+        // 左右 56dp 安全边距，合计 112dp
+        val cardW = (act.resources.displayMetrics.widthPixels - dp(112) - gap * (cols - 1)) / cols
         val imgH = cardW * 3 / 2
         val card = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.bg_card)
+            setBackgroundResource(R.drawable.bg_poster_frame)
             isFocusable = true
             isClickable = true
-            elevation = dp(2).toFloat()
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(10), dp(10), dp(10), dp(14))
         }
         val lp = GridLayout.LayoutParams().apply {
             width = cardW
             height = GridLayout.LayoutParams.WRAP_CONTENT
-            setMargins(0, 0, gap, dp(24))
+            setMargins(0, 0, gap, dp(22))
         }
         card.layoutParams = lp
+
         val iv = ImageView(act).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, imgH
             )
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(act.getColor(R.color.card_border))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = dp(10).toFloat()
-                setColor(act.getColor(R.color.card_border))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8).toFloat()
+                setColor(act.getColor(R.color.surface))
             }
             clipToOutline = true
         }
         card.addView(iv)
         VideoImageLoader.load(item.cover, iv)
-        card.addView(TextView(act).apply {
+
+        val titleTv = TextView(act).apply {
             text = item.title
             textSize = 18f
             setTextColor(act.getColor(R.color.ink))
             maxLines = 2
-            setPadding(0, dp(10), 0, dp(4))
-        })
-        FocusKit.lift(card, 1.04f)
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(4), dp(12), dp(4), 0)
+        }
+        card.addView(titleTv)
+
+        FocusKit.lift(card, 1.045f) { focused ->
+            titleTv.setTypeface(titleTv.typeface, if (focused) Typeface.BOLD else Typeface.NORMAL)
+        }
         card.setOnClickListener {
             // 直播频道：直接进播放器；普通视频源：走详情弹窗
             if (currentType == "m3u") playChannel(siblings, pos)
@@ -394,23 +461,19 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
 
     // ---------- 详情弹窗 ----------
     private fun showDetail(item: VideoItem) {
-        val layout = LinearLayout(act).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(48), dp(24), dp(48), dp(8))
-        }
-        layout.addView(TextView(act).apply {
-            text = item.desc
-            textSize = 19f
-            setTextColor(act.getColor(R.color.muted))
-        })
-        AlertDialog.Builder(act)
-            .setTitle(item.title)
-            .setView(layout)
-            .setPositiveButton("在浏览器中打开") { _, _ ->
+        DarkroomDialog.show(
+            ctx = act,
+            eyebrow = "SCREENING // DETAIL",
+            title = item.title,
+            message = item.desc.ifBlank { "暂无简介" },
+            widthDp = 620,
+            positiveText = "在浏览器中打开",
+            onPositive = { dlg ->
                 if (item.url.isNotBlank()) act.openUrl(item.url)
-            }
-            .setNegativeButton("取消", null)
-            .show()
+                dlg.dismiss()
+            },
+            negativeText = "取消"
+        )
     }
 
     // ---------- 网络 ----------

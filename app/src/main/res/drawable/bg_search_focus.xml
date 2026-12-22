@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/card" />
-    <stroke android:width="2dp" android:color="@color/focus_ring" />
-    <corners android:radius="16dp" />
-</shape>
+<!-- 暗房搜索胶囊（获焦态）：柔和朱红光晕 + 2dp 朱红光学焦点环 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/focus_halo" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+    <item android:left="3dp" android:top="3dp" android:right="3dp" android:bottom="3dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/surface_focus" />
+            <stroke android:width="2dp" android:color="@color/focus_ring" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+</layer-list>

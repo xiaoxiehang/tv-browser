@@ -1,7 +1,6 @@
 package com.jizai.tvbrowser
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -14,16 +13,14 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
-import android.widget.EditText
 import android.widget.ImageButton
-import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -34,8 +31,8 @@ import org.json.JSONObject
  * 浏览器页（纯 View，无 Fragment）：
  * - 虚拟光标：方向键移动光标，OK 在光标处点击
  * - 视频全屏：WebView customView 机制
- * - 悬浮胶囊工具栏：无操作 4 秒自动隐藏，任意按键唤回
- * - 菜单：自定义大按钮列表对话框
+ * - 悬浮暗房胶囊工具栏：无操作 4 秒自动隐藏，任意按键唤回
+ * - 菜单与嗅探弹窗：统一暗房聚光弹窗体系
  */
 class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: String) {
 
@@ -47,7 +44,7 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
         private const val FOCUS_CSS =
             "(function(){var s=document.getElementById('jizai-focus');" +
                     "if(!s){s=document.createElement('style');s.id='jizai-focus';" +
-                    "s.textContent='*:focus{outline:3px solid #FF385C!important;outline-offset:2px!important}';" +
+                    "s.textContent='*:focus{outline:3px solid #FF5A1F!important;outline-offset:2px!important;box-shadow:0 0 12px rgba(255,90,31,0.35)!important}';" +
                     "document.head.appendChild(s);}})()"
         // 视频嗅探：URL 后缀匹配
         private val VIDEO_EXTS =
@@ -75,6 +72,7 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
     private val topBar: View = root.findViewById(R.id.topBar)
     private val sniffBtn: ImageButton = root.findViewById(R.id.sniffBtn)
     private val d = act.resources.displayMetrics.density
+    private val barInterp = DecelerateInterpolator(2.0f)
     private var mobileUa: String = ""
     private var desktopMode = true
     private var cursorX = 0f
@@ -123,17 +121,15 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
     private val hideHandler = Handler(Looper.getMainLooper())
     private val hideRunnable = Runnable { hideTopBar() }
 
-    private fun dp(n: Int) = (n * d).toInt()
-
     init {
         parent.addView(root)
         initWebView()
 
         val homeBtn = root.findViewById<View>(R.id.homeBtn)
         val menuBtn = root.findViewById<View>(R.id.menuBtn)
-        FocusKit.lift(homeBtn, 1.08f)
-        FocusKit.lift(urlBar, 1.02f)
-        FocusKit.lift(menuBtn, 1.08f)
+        FocusKit.lift(homeBtn, 1.07f)
+        FocusKit.lift(urlBar, 1.015f)
+        FocusKit.lift(menuBtn, 1.07f)
         FocusKit.lift(sniffBtn, 1.08f)
         homeBtn.setOnClickListener { pokeTopBar(); act.showHome() }
         urlBar.setOnClickListener { pokeTopBar(); showUrlDialog() }
@@ -274,7 +270,7 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
     /** 返回键：视频全屏先退全屏；网页能后退就后退；否则返回 false 让 Activity 回首页 */
     fun goBack(): Boolean {
         if (customView != null) {
-            (webView.webChromeClient as? WebChromeClient)?.onHideCustomView()
+            webView.webChromeClient?.onHideCustomView()
             return true
         }
         if (webView.canGoBack()) {
@@ -293,17 +289,29 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
 
     private fun showTopBar() {
         if (topBar.visibility != View.VISIBLE) {
+            topBar.animate().cancel()
             topBar.visibility = View.VISIBLE
             topBar.alpha = 0f
-            topBar.translationY = -24f
-            topBar.animate().alpha(1f).translationY(0f).setDuration(220).start()
+            topBar.translationY = -28f
+            topBar.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(220L)
+                .setInterpolator(barInterp)
+                .start()
         }
     }
 
     private fun hideTopBar() {
         if (destroyed || customView != null || topBar.visibility != View.VISIBLE) return
-        topBar.animate().alpha(0f).translationY(-24f).setDuration(250)
-            .withEndAction { topBar.visibility = View.GONE }.start()
+        topBar.animate().cancel()
+        topBar.animate()
+            .alpha(0f)
+            .translationY(-28f)
+            .setDuration(240L)
+            .setInterpolator(barInterp)
+            .withEndAction { topBar.visibility = View.GONE }
+            .start()
     }
 
     private fun scheduleHide() {
@@ -360,6 +368,7 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
         webView.dispatchTouchEvent(up)
         down.recycle()
         up.recycle()
+        FocusKit.pulse(cursor)
     }
 
     private fun handleKey(keyCode: Int): Boolean {
@@ -376,89 +385,74 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
         return true
     }
 
-    // ---------- 对话框 ----------
+    // ---------- 暗房对话框 ----------
     private fun showUrlDialog() {
-        val et = EditText(act).apply {
-            setText(webView.url ?: "")
-            textSize = 20f
-            setTextColor(act.getColor(R.color.ink))
-            setHintTextColor(act.getColor(R.color.faint))
-            setBackgroundResource(R.drawable.bg_search_idle)
-            setPadding(dp(24), dp(28), dp(24), dp(28))
-            setSingleLine()
+        val et = DarkroomDialog.styledInput(act, "输入网址或关键词", webView.url ?: "").apply {
             imeOptions = EditorInfo.IME_ACTION_GO
             setSelection(text.length)
         }
+        lateinit var dlg: android.app.Dialog
         et.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO) {
                 act.openUrl(et.text.toString())
+                dlg.dismiss()
                 true
             } else false
         }
-        AlertDialog.Builder(act)
-            .setTitle("打开网址")
-            .setView(et)
-            .setPositiveButton("前往") { _, _ -> act.openUrl(et.text.toString()) }
-            .setNegativeButton("取消", null)
-            .show()
+        dlg = DarkroomDialog.show(
+            ctx = act,
+            eyebrow = "NAVIGATION // URL",
+            title = "打开网址",
+            content = et,
+            widthDp = 620,
+            positiveText = "前往",
+            onPositive = { d ->
+                act.openUrl(et.text.toString())
+                d.dismiss()
+            },
+            negativeText = "取消",
+            focusView = et
+        )
     }
 
-    /** 自定义菜单：大按钮列表 */
+    /** 暗房大按钮菜单（完整保留 11 项功能） */
     private fun showMenu() {
         pokeTopBar()
         val uaItem = if (desktopMode) "切换 UA：手机版" else "切换 UA：桌面版"
+        val uaSub = if (desktopMode) "CURRENT: DESKTOP" else "CURRENT: MOBILE"
         val defs = listOf(
-            "刷新" to { webView.reload() },
-            "前进" to { if (webView.canGoForward()) webView.goForward() },
-            uaItem to {
+            Triple("刷新", "", { webView.reload() }),
+            Triple("前进", "", { if (webView.canGoForward()) webView.goForward() }),
+            Triple(uaItem, uaSub, {
                 desktopMode = !desktopMode
                 webView.settings.userAgentString = if (desktopMode) DESKTOP_UA else mobileUa
                 webView.reload()
-            },
-            "放大" to { webView.zoomIn() },
-            "缩小" to { webView.zoomOut() },
-            "加入书签" to {
+            }),
+            Triple("放大", "", { webView.zoomIn() }),
+            Triple("缩小", "", { webView.zoomOut() }),
+            Triple("加入书签", "", {
                 val u = webView.url
                 if (!u.isNullOrBlank()) {
                     act.store.add(webView.title ?: u, u)
                     Toast.makeText(act, "已加入书签", Toast.LENGTH_SHORT).show()
                 }
-            },
-            "手机遥控" to { QrDialog.show(act) },
-            "后台播放" to { startBackgroundAudio() },
-            "新标签页" to { act.newTab("about:blank") },
-            "关闭标签页" to { act.closeCurrentTab() },
-            "返回主页" to { act.showHome() },
+            }),
+            Triple("手机遥控", "COMPANION", { QrDialog.show(act) }),
+            Triple("后台播放", "BACKGROUND AUDIO", { startBackgroundAudio() }),
+            Triple("新标签页", "", { act.newTab("about:blank") }),
+            Triple("关闭标签页", "", { act.closeCurrentTab() }),
+            Triple("返回主页", "", { act.showHome() }),
         )
 
-        val list = LinearLayout(act).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(12), dp(24), dp(12))
-        }
-        val dlg = AlertDialog.Builder(act)
-            .setTitle("菜单")
-            .setView(list)
-            .create()
-
-        defs.forEach { (label, action) ->
-            val row = TextView(act).apply {
-                text = label
-                textSize = 22f
-                setTextColor(act.getColor(R.color.ink))
-                setBackgroundResource(R.drawable.bg_card)
-                isFocusable = true
-                isClickable = true
-                setPadding(dp(24), dp(26), dp(24), dp(26))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { setMargins(0, dp(6), 0, dp(6)) }
-            }
-            FocusKit.lift(row, 1.03f)
-            row.setOnClickListener { dlg.dismiss(); action() }
-            list.addView(row)
-        }
-        dlg.show()
+        DarkroomDialog.showList(
+            ctx = act,
+            eyebrow = "BROWSER // MENU",
+            title = "菜单",
+            items = defs.map { it.first to it.second },
+            onSelect = { idx -> defs[idx].third.invoke() },
+            negativeText = "关闭",
+            widthDp = 520
+        )
     }
 
     // ---------- 视频嗅探 ----------
@@ -480,7 +474,7 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
         }
     }
 
-    /** 顶部栏嗅探按钮：有视频时显示数量 */
+    /** 顶部栏嗅探按钮：有视频时显示 */
     private fun updateSniffBtn() {
         if (destroyed) return
         val (empty, count) = synchronized(detectedVideos) { Pair(detectedVideos.isEmpty(), detectedVideos.size) }
@@ -492,8 +486,8 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
         }
     }
 
-    /** 地址显示名：文件名 + 域名 */
-    private fun videoLabel(url: String): String {
+    /** 地址拆分为文件名 + 域名 */
+    private fun videoParts(url: String): Pair<String, String> {
         return try {
             val uri = Uri.parse(url)
             val seg = uri.lastPathSegment?.substringBefore("?")?.trim().orEmpty()
@@ -503,33 +497,48 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
                 seg.length > 30 -> "…${seg.takeLast(28)}"
                 else -> seg
             }
-            if (seg.isNotBlank() && host.isNotBlank()) "$name\n$host" else name
+            name to host
         } catch (_: Exception) {
-            url.take(48)
+            url.take(48) to ""
         }
     }
 
-    /** 嗅探列表对话框 */
+    private fun videoLabel(url: String): String {
+        val (name, host) = videoParts(url)
+        return if (host.isNotBlank() && name != host) "$name · $host" else name
+    }
+
+    /** 嗅探列表暗房弹窗 */
     private fun showSniffDialog() {
         val videos = synchronized(detectedVideos) { detectedVideos.toList() }
         if (videos.isEmpty()) {
             Toast.makeText(act, "本页暂未发现视频", Toast.LENGTH_SHORT).show()
             return
         }
-        val labels = videos.map { videoLabel(it) }.toTypedArray()
-        AlertDialog.Builder(act)
-            .setTitle("发现 ${videos.size} 个视频")
-            .setItems(labels) { _, which -> showVideoActions(videos[which]) }
-            .setNegativeButton("关闭", null)
-            .show()
+        DarkroomDialog.showList(
+            ctx = act,
+            eyebrow = "MEDIA // DETECTED",
+            title = "发现 ${videos.size} 个视频",
+            items = videos.map { videoParts(it) },
+            onSelect = { which -> showVideoActions(videos[which]) },
+            negativeText = "关闭",
+            widthDp = 620
+        )
     }
 
     /** 单个视频的操作：播放 / 下载 / 后台播放 */
     private fun showVideoActions(url: String) {
-        val items = arrayOf("▶️ 播放", "⬇️ 下载", "🎧 后台播放")
-        AlertDialog.Builder(act)
-            .setTitle(videoLabel(url).replace("\n", " · "))
-            .setItems(items) { _, which ->
+        val actions = listOf(
+            "播放" to "PLAYER / WEBVIEW",
+            "下载" to "SYSTEM DOWNLOAD",
+            "后台播放" to "BACKGROUND AUDIO"
+        )
+        DarkroomDialog.showList(
+            ctx = act,
+            eyebrow = "MEDIA // ACTION",
+            title = videoLabel(url),
+            items = actions,
+            onSelect = { which ->
                 when (which) {
                     0 -> playSniffed(url)
                     1 -> act.startDownload(url, DESKTOP_UA, "", "")
@@ -538,16 +547,17 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
                         webView.loadUrl(url)
                     }
                 }
-            }
-            .setNegativeButton("取消", null)
-            .show()
+            },
+            negativeText = "取消",
+            widthDp = 560
+        )
     }
 
     /** 播放嗅探到的视频：HLS 走播放器，其他走 WebView */
     private fun playSniffed(url: String) {
         if (url.lowercase().substringBefore("?").substringBefore("#").endsWith(".m3u8")) {
             val intent = Intent(act, PlayerActivity::class.java).apply {
-                putStringArrayListExtra("titles", arrayListOf(videoLabel(url).replace("\n", " ")))
+                putStringArrayListExtra("titles", arrayListOf(videoLabel(url)))
                 putStringArrayListExtra("urls", arrayListOf(url))
                 putStringArrayListExtra("logos", arrayListOf(""))
                 putExtra("index", 0)
@@ -572,7 +582,8 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
     }
 
     /** 手机伴侣发来的文本：注入到网页输入框 */
-    fun onRemoteText(text: String) {        val q = JSONObject.quote(text)
+    fun onRemoteText(text: String) {
+        val q = JSONObject.quote(text)
         webView.evaluateJavascript(
             "(function(){var T=$q;var el=document.activeElement;" +
                     "if(el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA')){" +
@@ -580,7 +591,7 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
                     "el.value=el.value.slice(0,s)+T+el.value.slice(e);" +
                     "el.dispatchEvent(new Event('input',{bubbles:true}));}" +
                     "else if(el&&el.isContentEditable){el.focus();document.execCommand('insertText',false,T);}" +
-                    "})()", null
+                    "})()", null,
         )
     }
 }

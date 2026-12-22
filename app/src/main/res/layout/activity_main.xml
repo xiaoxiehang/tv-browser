@@ -5,15 +5,16 @@
     android:orientation="vertical"
     android:background="@color/bg">
 
-    <!-- 标签页栏：有标签页且不在首页时显示 -->
+    <!-- 顶部暗房标签轨：仅浏览态且存在标签页时显示，保留过扫描安全边距 -->
     <HorizontalScrollView
         android:id="@+id/tabBarScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:visibility="gone"
+        android:background="@drawable/bg_tab_rail"
         android:scrollbars="none"
-        android:paddingTop="12dp"
-        android:paddingBottom="4dp"
+        android:paddingTop="18dp"
+        android:paddingBottom="12dp"
         android:clipChildren="false"
         android:clipToPadding="false">
 
@@ -22,8 +23,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
+            android:gravity="center_vertical"
+            android:paddingStart="48dp"
+            android:paddingEnd="48dp"
             android:clipChildren="false" />
     </HorizontalScrollView>
 
