@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 暗房聚光自定义 Media3 播放控制层：纯黑渐变暗角 + 朱红进度条 + 暖白等宽时间码 + 胶囊控制键 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:layoutDirection="ltr">
+
+    <!-- 底部暗房暗角遮罩与控制区（5% 过扫描安全边距） -->
+    <LinearLayout
+        android:id="@id/exo_bottom_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:background="@drawable/bg_scrim_bottom"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:paddingLeft="56dp"
+        android:paddingRight="56dp"
+        android:paddingTop="48dp"
+        android:paddingBottom="40dp">
+
+        <!-- 居中播放控制胶囊组 -->
+        <LinearLayout
+            android:id="@id/exo_center_controls"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:layout_marginBottom="20dp">
+
+            <ImageButton
+                android:id="@id/exo_rew"
+                style="@style/ExoStyledControls.Button.Center.RewWithAmount"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_marginEnd="20dp"
+                android:background="@drawable/bg_voice_btn"
+                android:tint="@color/ink"
+                android:tintMode="src_in"
+                android:focusable="true"
+                android:clickable="true" />
+
+            <ImageButton
+                android:id="@id/exo_play_pause"
+                style="@style/ExoStyledControls.Button.Center.PlayPause"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:background="@drawable/bg_voice_btn"
+                android:tint="@color/ink"
+                android:tintMode="src_in"
+                android:focusable="true"
+                android:clickable="true" />
+
+            <ImageButton
+                android:id="@id/exo_ffwd"
+                style="@style/ExoStyledControls.Button.Center.FfwdWithAmount"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_marginStart="20dp"
+                android:background="@drawable/bg_voice_btn"
+                android:tint="@color/ink"
+                android:tintMode="src_in"
+                android:focusable="true"
+                android:clickable="true" />
+        </LinearLayout>
+
+        <!-- 时间码 + 朱红进度光轨 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@id/exo_position"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="15sp"
+                android:fontFamily="monospace"
+                android:letterSpacing="0.08"
+                android:textColor="@color/ink"
+                android:paddingEnd="14dp" />
+
+            <androidx.media3.ui.DefaultTimeBar
+                android:id="@id/exo_progress"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_weight="1"
+                app:bar_height="3dp"
+                app:played_color="@color/accent"
+                app:scrubber_color="@color/accent"
+                app:buffered_color="#55EFE9DD"
+                app:unplayed_color="#26EFE9DD"
+                app:scrubber_enabled_size="14dp"
+                app:scrubber_dragged_size="18dp" />
+
+            <TextView
+                android:id="@id/exo_duration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="15sp"
+                android:fontFamily="monospace"
+                android:letterSpacing="0.08"
+                android:textColor="@color/muted"
+                android:paddingStart="14dp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

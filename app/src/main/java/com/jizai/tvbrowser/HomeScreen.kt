@@ -1,23 +1,28 @@
 package com.jizai.tvbrowser
 
-import android.app.AlertDialog
+import android.graphics.Typeface
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** 首页：品牌栏 + 搜索 Hero + 快捷操作 + 书签横排 + 历史横排 */
+/** 首页（暗房聚光）：报头栏 + 中枢搜索光圈 + 策展操作轨 + 书签索引画板 + 历史场记条 */
 class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
 
     private val store = act.store
     private val d = act.resources.displayMetrics.density
     val root: View = LayoutInflater.from(act).inflate(R.layout.view_home, parent, false)
+    private val stage: DarkroomStageLayout = root.findViewById(R.id.homeStage)
     private val urlInput: EditText = root.findViewById(R.id.urlInput)
     private val searchBox: View = root.findViewById(R.id.searchBox)
+    private val searchIcon: ImageView = root.findViewById(R.id.searchIcon)
     private val bookmarkRow: LinearLayout = root.findViewById(R.id.bookmarkRow)
     private val historyRow: LinearLayout = root.findViewById(R.id.historyRow)
     private val emptyBookmark: View = root.findViewById(R.id.emptyBookmark)
@@ -32,6 +37,8 @@ class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
 
         root.findViewById<TextView>(R.id.verLabel).text =
             "${act.getString(R.string.app_tagline)} · v${versionName()}"
+        root.findViewById<TextView>(R.id.lanLabel).text =
+            "LAN  ${act.companion.lanIp}"
 
         urlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO) { go(); true } else false
@@ -40,33 +47,51 @@ class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
             searchBox.setBackgroundResource(
                 if (hasFocus) R.drawable.bg_search_focus else R.drawable.bg_search_idle
             )
+            searchIcon.setColorFilter(act.getColor(if (hasFocus) R.color.accent else R.color.muted))
+            if (hasFocus) stage.focusOn(searchBox)
         }
-        root.findViewById<View>(R.id.goBtn).setOnClickListener { go() }
-        val voiceBtn = root.findViewById<View>(R.id.voiceBtn)
-        FocusKit.lift(voiceBtn, 1.08f)
+
+        val goBtn = root.findViewById<View>(R.id.goBtn)
+        FocusKit.lift(goBtn, 1.05f)
+        goBtn.setOnClickListener { go() }
+
+        val voiceBtn = root.findViewById<ImageButton>(R.id.voiceBtn)
+        FocusKit.lift(voiceBtn, 1.08f) { focused ->
+            voiceBtn.setColorFilter(act.getColor(if (focused) R.color.accent else R.color.ink))
+        }
         voiceBtn.setOnClickListener { startVoice() }
 
-        val companionCard = root.findViewById<View>(R.id.companionCard)
-        val addCard = root.findViewById<View>(R.id.addCard)
-        val clearCard = root.findViewById<View>(R.id.clearCard)
-        val videoCard = root.findViewById<View>(R.id.videoCard)
-        FocusKit.lift(companionCard)
-        FocusKit.lift(addCard)
-        FocusKit.lift(clearCard)
-        FocusKit.lift(videoCard)
-        companionCard.setOnClickListener { QrDialog.show(act) }
-        addCard.setOnClickListener { showAddDialog() }
-        videoCard.setOnClickListener { act.showVideoSources() }
-        clearCard.setOnClickListener {
-            AlertDialog.Builder(act)
-                .setTitle("清空历史记录？")
-                .setMessage("将删除全部浏览记录，书签不受影响。")
-                .setPositiveButton("清空") { _, _ -> store.clearHistory(); refresh() }
-                .setNegativeButton("取消", null)
-                .show()
+        bindActionBar(R.id.companionCard, R.id.companionIdx, R.id.companionIcon) { QrDialog.show(act) }
+        bindActionBar(R.id.addCard, R.id.addIdx, R.id.addIcon) { showAddDialog() }
+        bindActionBar(R.id.clearCard, R.id.clearIdx, R.id.clearIcon) {
+            DarkroomDialog.show(
+                ctx = act,
+                eyebrow = "HISTORY // CLEAR",
+                title = "清空历史记录？",
+                message = "将删除全部浏览记录，书签不受影响。",
+                positiveText = "清空",
+                onPositive = { dlg ->
+                    store.clearHistory()
+                    refresh()
+                    dlg.dismiss()
+                },
+                negativeText = "取消"
+            )
         }
+        bindActionBar(R.id.videoCard, R.id.videoIdx, R.id.videoIcon) { act.showVideoSources() }
 
         refresh()
+    }
+
+    private fun bindActionBar(cardId: Int, idxId: Int, iconId: Int, onClick: () -> Unit) {
+        val card = root.findViewById<View>(cardId)
+        val idx = root.findViewById<TextView>(idxId)
+        val icon = root.findViewById<ImageView>(iconId)
+        FocusKit.lift(card, 1.035f) { focused ->
+            idx.setTextColor(act.getColor(if (focused) R.color.accent else R.color.faint))
+            icon.setColorFilter(act.getColor(if (focused) R.color.accent else R.color.ink))
+        }
+        card.setOnClickListener { onClick() }
     }
 
     private fun versionName(): String = try {
@@ -89,134 +114,161 @@ class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
     fun refresh() {
         val bms = store.list()
         bookmarkRow.removeAllViews()
-        bms.forEach { b ->
-            val card = makeBookmarkCard(b)
-            FocusKit.lift(card, 1.06f)
-            bookmarkRow.addView(card)
+        bms.forEachIndexed { idx, b ->
+            bookmarkRow.addView(makeBookmarkCard(b, idx))
         }
         emptyBookmark.visibility = if (bms.isEmpty()) View.VISIBLE else View.GONE
-        bookmarkCount.text = if (bms.isEmpty()) "" else "${bms.size} 个"
+        bookmarkCount.text = if (bms.isEmpty()) "" else String.format("%02d 个", bms.size)
 
         val his = store.history()
         historyRow.removeAllViews()
         his.forEach { h ->
-            val card = makeHistoryCard(h)
-            FocusKit.lift(card, 1.05f)
-            historyRow.addView(card)
+            historyRow.addView(makeHistoryCard(h))
         }
         emptyHistory.visibility = if (his.isEmpty()) View.VISIBLE else View.GONE
-        historyCount.text = if (his.isEmpty()) "" else "${his.size} 条"
+        historyCount.text = if (his.isEmpty()) "" else String.format("%02d 条", his.size)
     }
 
-    /** 书签字母砖配色：6 组底色/字色，按域名 hash 取 */
-    private val tileBgs = intArrayOf(
-        R.color.tile0_bg, R.color.tile1_bg, R.color.tile2_bg,
-        R.color.tile3_bg, R.color.tile4_bg, R.color.tile5_bg
-    )
-    private val tileFgs = intArrayOf(
-        R.color.tile0_fg, R.color.tile1_fg, R.color.tile2_fg,
-        R.color.tile3_fg, R.color.tile4_fg, R.color.tile5_fg
-    )
-
-    /** 书签卡片：字母砖 + 标题 + 域名 */
-    private fun makeBookmarkCard(b: Bookmark): View {
+    /** 暗房书签索引画板：抛弃彩虹色块，采用编号 + 宋体感水印字 + 暖白标题 + 等宽域名 */
+    private fun makeBookmarkCard(b: Bookmark, index: Int): View {
         val card = LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_card)
             isFocusable = true
             isClickable = true
-            elevation = dp(2).toFloat()
-            setPadding(dp(24), dp(24), dp(24), dp(24))
-            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(22), dp(18), dp(22), dp(18))
         }
-        card.layoutParams = LinearLayout.LayoutParams(dp(300), dp(168)).apply {
-            setMargins(dp(8), dp(8), dp(8), dp(8))
+        card.layoutParams = LinearLayout.LayoutParams(dp(284), dp(134)).apply {
+            setMargins(0, dp(4), dp(14), dp(4))
         }
 
         val title = b.title.ifBlank { b.url }
         val domain = domainOf(b.url)
-        val pair = (domain.hashCode() and Int.MAX_VALUE) % tileBgs.size
         val letter = title.firstOrNull()?.toString()?.uppercase() ?: "·"
 
-        val tile = TextView(act).apply {
-            text = letter
-            textSize = 28f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setTextColor(act.getColor(tileFgs[pair]))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = dp(16).toFloat()
-                setColor(act.getColor(tileBgs[pair]))
-            }
-        }
-        tile.layoutParams = LinearLayout.LayoutParams(dp(64), dp(64))
-        card.addView(tile)
-
-        val col = LinearLayout(act).apply {
-            orientation = LinearLayout.VERTICAL
+        val topRow = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
-        col.layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { marginStart = dp(18) }
-        col.addView(TextView(act).apply {
+
+        val numTv = TextView(act).apply {
+            text = String.format("%02d", index + 1)
+            textSize = 12f
+            setTextColor(act.getColor(R.color.faint))
+            FocusKit.applyMonoLabel(this, 0.16f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val monoTv = TextView(act).apply {
+            text = letter
+            textSize = 24f
+            setTextColor(0xFF423D36.toInt())
+            FocusKit.applySerifDisplay(this, 0.04f)
+        }
+        topRow.addView(numTv)
+        topRow.addView(monoTv)
+        card.addView(topRow)
+
+        // 撑开底部空间
+        card.addView(View(act).apply {
+            layoutParams = LinearLayout.LayoutParams(1, 0, 1f)
+        })
+
+        card.addView(TextView(act).apply {
             text = title
             textSize = 20f
             setTextColor(act.getColor(R.color.ink))
+            setTypeface(typeface, Typeface.BOLD)
             maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         })
-        col.addView(TextView(act).apply {
+
+        card.addView(TextView(act).apply {
             text = domain
-            textSize = 14f
-            setTextColor(act.getColor(R.color.faint))
+            textSize = 13f
+            setTextColor(act.getColor(R.color.muted))
+            FocusKit.applyMonoLabel(this, 0.04f)
             maxLines = 1
-            setPadding(0, dp(6), 0, 0)
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(4), 0, 0)
         })
-        card.addView(col)
+
+        FocusKit.lift(card, 1.05f) { focused ->
+            numTv.setTextColor(act.getColor(if (focused) R.color.accent else R.color.faint))
+            monoTv.setTextColor(if (focused) act.getColor(R.color.accent) else 0xFF423D36.toInt())
+        }
 
         card.setOnClickListener { act.openUrl(b.url) }
         card.setOnLongClickListener {
-            AlertDialog.Builder(act)
-                .setTitle("删除书签？")
-                .setMessage("「${title}」\n${b.url}")
-                .setPositiveButton("删除") { _, _ -> store.remove(b.url); refresh() }
-                .setNegativeButton("取消", null)
-                .show()
+            DarkroomDialog.show(
+                ctx = act,
+                eyebrow = "BOOKMARKS // REMOVE",
+                title = "删除书签？",
+                message = "「${title}」\n${b.url}",
+                positiveText = "删除",
+                onPositive = { dlg ->
+                    store.remove(b.url)
+                    refresh()
+                    dlg.dismiss()
+                },
+                negativeText = "取消"
+            )
             true
         }
         return card
     }
 
-    /** 历史卡片：无字母砖、更扁平，与书签区分 */
+    /** 暗房历史场记条：低矮修长、左侧刻度条，与书签形成明确视觉层级区分 */
     private fun makeHistoryCard(h: Bookmark): View {
         val card = LinearLayout(act).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
             setBackgroundResource(R.drawable.bg_card)
             isFocusable = true
             isClickable = true
-            elevation = dp(2).toFloat()
-            setPadding(dp(24), dp(20), dp(24), dp(20))
+            setPadding(dp(18), dp(16), dp(22), dp(16))
             gravity = Gravity.CENTER_VERTICAL
         }
-        card.layoutParams = LinearLayout.LayoutParams(dp(340), dp(124)).apply {
-            setMargins(dp(8), dp(8), dp(8), dp(8))
+        card.layoutParams = LinearLayout.LayoutParams(dp(316), dp(82)).apply {
+            setMargins(0, dp(4), dp(14), dp(4))
+        }
+
+        val tick = View(act).apply {
+            setBackgroundColor(act.getColor(R.color.hairline_strong))
+            layoutParams = LinearLayout.LayoutParams(dp(3), dp(34)).apply {
+                marginEnd = dp(16)
+            }
+        }
+        card.addView(tick)
+
+        val col = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val title = h.title.ifBlank { h.url }
-        card.addView(TextView(act).apply {
+        col.addView(TextView(act).apply {
             text = title
             textSize = 18f
             setTextColor(act.getColor(R.color.ink))
             maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         })
-        card.addView(TextView(act).apply {
+        col.addView(TextView(act).apply {
             text = domainOf(h.url)
-            textSize = 14f
+            textSize = 13f
             setTextColor(act.getColor(R.color.faint))
+            FocusKit.applyMonoLabel(this, 0.04f)
             maxLines = 1
-            setPadding(0, dp(6), 0, 0)
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(4), 0, 0)
         })
+        card.addView(col)
+
+        FocusKit.lift(card, 1.04f) { focused ->
+            tick.setBackgroundColor(act.getColor(if (focused) R.color.accent else R.color.hairline_strong))
+        }
         card.setOnClickListener { act.openUrl(h.url) }
         return card
     }
@@ -227,43 +279,33 @@ class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
         host
     } catch (_: Exception) { url }
 
-    private fun styledInput(hint: String): EditText {
-        return EditText(act).apply {
-            this.hint = hint
-            textSize = 20f
-            setTextColor(act.getColor(R.color.ink))
-            setHintTextColor(act.getColor(R.color.faint))
-            setBackgroundResource(R.drawable.bg_search_idle)
-            setPadding(dp(24), dp(28), dp(24), dp(28))
-            val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            lp.setMargins(0, dp(10), 0, dp(10))
-            layoutParams = lp
-        }
-    }
-
     private fun showAddDialog() {
         val layout = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(48), dp(24), dp(48), dp(8))
+            clipChildren = false
+            clipToPadding = false
         }
-        val titleEt = styledInput("名称（比如：B站）")
-        val urlEt = styledInput("网址（比如：bilibili.com）")
+        val titleEt = DarkroomDialog.styledInput(act, "名称（比如：B站）")
+        val urlEt = DarkroomDialog.styledInput(act, "网址（比如：bilibili.com）")
         layout.addView(titleEt)
         layout.addView(urlEt)
-        AlertDialog.Builder(act)
-            .setTitle("添加书签")
-            .setView(layout)
-            .setPositiveButton("保存") { _, _ ->
+
+        DarkroomDialog.show(
+            ctx = act,
+            eyebrow = "BOOKMARKS // NEW",
+            title = "添加书签",
+            content = layout,
+            positiveText = "保存",
+            onPositive = { dlg ->
                 val url = urlEt.text.toString().trim()
                 if (url.isNotEmpty()) {
                     store.add(titleEt.text.toString().trim(), url)
                     refresh()
                 }
-            }
-            .setNegativeButton("取消", null)
-            .show()
+                dlg.dismiss()
+            },
+            negativeText = "取消",
+            focusView = titleEt
+        )
     }
 }

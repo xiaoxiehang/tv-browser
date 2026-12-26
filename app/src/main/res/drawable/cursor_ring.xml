@@ -1,16 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 暗房精密光学虚拟光标：外柔晕 + 暖白发丝外圈 + 朱红精准对焦环 + 中心焦点 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="oval">
-            <stroke android:width="3dp" android:color="#FFFFFF" />
+            <solid android:color="#28FF5A1F" />
         </shape>
     </item>
-    <item android:left="3dp" android:top="3dp" android:right="3dp" android:bottom="3dp">
+    <item android:left="4dp" android:top="4dp" android:right="4dp" android:bottom="4dp">
         <shape android:shape="oval">
-            <stroke android:width="4dp" android:color="@color/accent" />
+            <solid android:color="#1A06070A" />
+            <stroke android:width="1.5dp" android:color="#D9EFE9DD" />
         </shape>
     </item>
-    <item android:left="22dp" android:top="22dp" android:right="22dp" android:bottom="22dp">
+    <item android:left="8dp" android:top="8dp" android:right="8dp" android:bottom="8dp">
+        <shape android:shape="oval">
+            <stroke android:width="2.5dp" android:color="@color/accent" />
+        </shape>
+    </item>
+    <item android:left="23dp" android:top="23dp" android:right="23dp" android:bottom="23dp">
         <shape android:shape="oval">
             <solid android:color="@color/accent" />
         </shape>

@@ -4,12 +4,15 @@ import android.Manifest
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.pm.PackageManager
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
 import android.webkit.URLUtil
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -21,8 +24,8 @@ import com.jizai.tvbrowser.companion.CompanionServer
 
 /**
  * 单 Activity 架构（零 AndroidX 依赖）：
- * 首页 / 浏览器页都是普通 View，手动切换；返回键手动处理。
- * 浏览器支持多标签页：tabs 列表 + 顶部标签栏，遥控器方向键可操作。
+ * 首页 / 浏览器页 / 视频源页均为普通 View，手动切换；返回键手动处理。
+ * 浏览器支持多标签页：tabs 列表 + 顶部暗房胶囊标签栏，遥控器方向键可完整操作。
  */
 class MainActivity : Activity(), CompanionListener {
 
@@ -40,12 +43,13 @@ class MainActivity : Activity(), CompanionListener {
     private lateinit var container: FrameLayout
     private lateinit var tabBarScroll: HorizontalScrollView
     private lateinit var tabBar: LinearLayout
-    private var homeView: android.view.View? = null
-    private var videoView: android.view.View? = null
+    private var homeView: View? = null
+    private var videoView: View? = null
 
     private val tabs = mutableListOf<BrowserScreen>()
     private var currentTab = -1
     private var lastTabTitles: List<String> = emptyList()
+    private var lastActiveTab = -2
 
     private data class PendingDownload(
         val url: String, val userAgent: String, val contentDisposition: String, val mimeType: String
@@ -121,7 +125,7 @@ class MainActivity : Activity(), CompanionListener {
         tabs.add(tab)
         currentTab = tabs.lastIndex
         showOnly(tab.root)
-        refreshTabBar()
+        refreshTabBar(force = true)
     }
 
     fun closeCurrentTab() = closeTab(currentTab)
@@ -143,71 +147,108 @@ class MainActivity : Activity(), CompanionListener {
         if (i !in tabs.indices || i == currentTab) return
         currentTab = i
         showOnly(tabs[i].root)
-        refreshTabBar()
+        refreshTabBar(force = true)
     }
 
     private fun currentBrowser(): BrowserScreen? = tabs.getOrNull(currentTab)
 
-    private fun showOnly(v: android.view.View) {
+    private fun showOnly(v: View) {
         for (i in 0 until container.childCount) {
             val c = container.getChildAt(i)
-            c.visibility = if (c === v) android.view.View.VISIBLE else android.view.View.GONE
+            val show = (c === v)
+            if (show && c.visibility != View.VISIBLE) {
+                c.visibility = View.VISIBLE
+                c.alpha = 0f
+                c.animate().cancel()
+                c.animate().alpha(1f).setDuration(160L).start()
+            } else if (!show) {
+                c.animate().cancel()
+                c.alpha = 1f
+                c.visibility = View.GONE
+            }
         }
         tabBarScroll.visibility =
-            if (v !== homeView && v !== videoView && tabs.isNotEmpty()) android.view.View.VISIBLE
-            else android.view.View.GONE
+            if (v !== homeView && v !== videoView && tabs.isNotEmpty()) View.VISIBLE
+            else View.GONE
     }
 
-    /** 顶部标签栏：标题 chip + × 关闭 + ＋ 新建，全部可聚焦 */
+    /** 顶部暗房胶囊标签轨：激活朱红微点 + 标题 + 独立关闭键 + 新建胶囊，全部可聚焦 */
     private fun refreshTabBar(force: Boolean = false) {
         val titles = tabs.map { it.pageTitle().ifBlank { "新标签页" } }
-        if (!force && titles == lastTabTitles && tabBar.childCount == titles.size + 1) return
+        if (!force && titles == lastTabTitles && currentTab == lastActiveTab && tabBar.childCount == titles.size + 1) {
+            return
+        }
         lastTabTitles = titles
+        lastActiveTab = currentTab
         tabBar.removeAllViews()
+
         titles.forEachIndexed { i, t ->
+            val active = (i == currentTab)
             val chip = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setBackgroundResource(R.drawable.bg_card)
+                setBackgroundResource(if (active) R.drawable.bg_capsule_active else R.drawable.bg_capsule)
                 isFocusable = true
                 isClickable = true
-                elevation = dp(2).toFloat()
-                setPadding(dp(18), dp(12), dp(10), dp(12))
+                setPadding(dp(18), dp(10), dp(12), dp(10))
             }
-            chip.addView(TextView(this).apply {
-                text = t.take(10)
-                textSize = 17f
-                setTextColor(if (i == currentTab) 0xFFFF385C.toInt() else getColor(R.color.ink))
+
+            if (active) {
+                chip.addView(View(this).apply {
+                    setBackgroundResource(R.drawable.bg_dot_vermilion)
+                    layoutParams = LinearLayout.LayoutParams(dp(7), dp(7)).apply {
+                        marginEnd = dp(10)
+                    }
+                })
+            }
+
+            val titleTv = TextView(this).apply {
+                text = t.take(12)
+                textSize = 16f
+                setTextColor(getColor(if (active) R.color.ink else R.color.muted))
+                setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
                 maxLines = 1
-            })
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            chip.addView(titleTv)
+
             val close = TextView(this).apply {
-                text = " ×"
-                textSize = 20f
+                text = "×"
+                textSize = 18f
                 setTextColor(getColor(R.color.faint))
+                gravity = Gravity.CENTER
                 isFocusable = true
                 isClickable = true
-                setPadding(dp(10), dp(6), dp(6), dp(6))
+                setPadding(dp(12), dp(2), dp(8), dp(2))
+            }
+            FocusKit.lift(close, 1.15f) { focused ->
+                close.setTextColor(getColor(if (focused) R.color.accent else R.color.faint))
             }
             close.setOnClickListener { closeTab(i) }
             chip.addView(close)
+
             chip.layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(0, 0, dp(12), 0) }
-            FocusKit.lift(chip, 1.04f)
+            ).apply { setMargins(0, 0, dp(10), 0) }
+            FocusKit.lift(chip, 1.04f) { focused ->
+                if (!active) {
+                    titleTv.setTextColor(getColor(if (focused) R.color.ink else R.color.muted))
+                }
+            }
             chip.setOnClickListener { switchTab(i) }
             tabBar.addView(chip)
         }
+
         val add = TextView(this).apply {
             text = "＋"
-            textSize = 22f
-            setTextColor(0xFFFF385C.toInt())
+            textSize = 20f
+            setTextColor(getColor(R.color.accent))
             gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.bg_card)
+            setBackgroundResource(R.drawable.bg_capsule)
             isFocusable = true
             isClickable = true
-            elevation = dp(2).toFloat()
-            setPadding(dp(20), dp(12), dp(20), dp(12))
+            setPadding(dp(20), dp(8), dp(20), dp(8))
         }
         FocusKit.lift(add, 1.06f)
         add.setOnClickListener { newTab("about:blank") }
@@ -222,7 +263,7 @@ class MainActivity : Activity(), CompanionListener {
             showHome()
             return
         }
-        if (videoView?.visibility == android.view.View.VISIBLE) {
+        if (videoView?.visibility == View.VISIBLE) {
             showHome()
             return
         }
