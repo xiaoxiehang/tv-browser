@@ -374,11 +374,7 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
                 textSize = 13f
                 setTextColor(act.getColor(R.color.faint))
                 FocusKit.applyMonoLabel(this, 0.14f)
-                setPadding(dp(14), 0, dp(16), 0)
-            })
-            header.addView(View(act).apply {
-                setBackgroundColor(act.getColor(R.color.hairline))
-                layoutParams = LinearLayout.LayoutParams(0, dp(1).coerceAtLeast(1), 1f)
+                setPadding(dp(14), 0, 0, 0)
             })
             header.layoutParams = GridLayout.LayoutParams().apply {
                 columnSpec = GridLayout.spec(0, 4)
@@ -419,7 +415,7 @@ class VideoSourceScreen(private val act: MainActivity, parent: ViewGroup) {
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(8).toFloat()
+                cornerRadius = dp(10).toFloat()
                 setColor(act.getColor(R.color.surface))
             }
             clipToOutline = true

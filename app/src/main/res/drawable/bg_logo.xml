@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 暗房取景框品牌徽记：细发丝线边框 + 暖炭黑底 -->
+<!-- 暗房品牌徽记：无框暖炭底 + 右上朱红微点 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/bg_stage" />
-    <stroke android:width="1dp" android:color="@color/hairline_strong" />
+    <solid android:color="@color/surface" />
     <corners android:radius="12dp" />
 </shape>

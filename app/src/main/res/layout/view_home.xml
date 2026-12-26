@@ -99,13 +99,6 @@
                     android:paddingBottom="4dp" />
             </LinearLayout>
 
-            <!-- 发丝线分隔 -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginTop="20dp"
-                android:background="@color/hairline" />
-
             <!-- 中枢搜索光圈（Command Aperture） -->
             <LinearLayout
                 android:id="@+id/searchBox"
@@ -116,7 +109,7 @@
                 android:background="@drawable/bg_search_idle"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                android:layout_marginTop="28dp"
+                android:layout_marginTop="32dp"
                 android:paddingLeft="24dp"
                 android:paddingRight="14dp">
 
@@ -463,10 +456,7 @@
                 <View
                     android:layout_width="0dp"
                     android:layout_height="1dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="20dp"
-                    android:layout_marginEnd="16dp"
-                    android:background="@color/hairline" />
+                    android:layout_weight="1" />
 
                 <TextView
                     android:id="@+id/bookmarkCount"
@@ -557,10 +547,7 @@
                 <View
                     android:layout_width="0dp"
                     android:layout_height="1dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="20dp"
-                    android:layout_marginEnd="16dp"
-                    android:background="@color/hairline" />
+                    android:layout_weight="1" />
 
                 <TextView
                     android:id="@+id/historyCount"

@@ -71,19 +71,13 @@
                     android:paddingBottom="4dp" />
             </LinearLayout>
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginTop="18dp"
-                android:background="@color/hairline" />
-
             <!-- 我的源：暗房胶囊轨 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginTop="26dp">
+                android:layout_marginTop="30dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -104,13 +98,6 @@
                     android:fontFamily="serif"
                     android:letterSpacing="0.06"
                     android:textColor="@color/ink" />
-
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="18dp"
-                    android:background="@color/hairline" />
             </LinearLayout>
 
             <HorizontalScrollView
@@ -132,13 +119,13 @@
                     android:clipChildren="false" />
             </HorizontalScrollView>
 
-            <!-- 内容区标题 + 发丝线 -->
+            <!-- 内容区标题 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginTop="24dp">
+                android:layout_marginTop="26dp">
 
                 <TextView
                     android:id="@+id/contentTitle"
@@ -149,13 +136,6 @@
                     android:fontFamily="serif"
                     android:letterSpacing="0.06"
                     android:textColor="@color/ink" />
-
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="20dp"
-                    android:background="@color/hairline" />
             </LinearLayout>
 
             <GridLayout

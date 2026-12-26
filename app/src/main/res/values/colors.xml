@@ -5,13 +5,14 @@
     <color name="bg_stage">#0B0A09</color>
     <color name="bg_top">#0D0C0B</color>
 
-    <!-- 静息与获焦平面（暖墨炭色，绝无冷蓝灰） -->
-    <color name="surface">#12110F</color>
-    <color name="surface_focus">#1A1714</color>
-    <color name="surface_pressed">#221D19</color>
-    <color name="card">#12110F</color>
+    <!-- 静息与获焦平面（暖墨炭色，无框明度分层，绝无冷蓝灰） -->
+    <color name="surface">#161412</color>
+    <color name="surface_active">#211D19</color>
+    <color name="surface_focus">#1F1B17</color>
+    <color name="surface_pressed">#26201B</color>
+    <color name="card">#161412</color>
     <color name="card_border">#24EFE9DD</color>
-    <color name="card_pressed">#221D19</color>
+    <color name="card_pressed">#26201B</color>
 
     <!-- 暖白与暖石字体层级 -->
     <color name="ink">#EFE9DD</color>
