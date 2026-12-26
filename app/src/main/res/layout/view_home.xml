@@ -1,12 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.jizai.tvbrowser.DarkroomStageLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/homeStage"
+<!-- 融合版首页：全屏暗调航拍壁纸 + 极简悬浮搜索与 Dock 首屏 + 按 ↓ 展开暗房历史区 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/homeRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/bg"
     android:clipChildren="false"
     android:clipToPadding="false">
 
+    <!-- 底层暗调航拍壁纸（微幅缓慢呼吸动效，低开销） -->
+    <ImageView
+        android:id="@+id/aerialBg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:src="@drawable/bg_home_aerial"
+        android:contentDescription="@null" />
+
+    <!-- 暗房渐变遮罩：保护文字对比度并平滑过渡至下方暗房区 -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_home_scrim" />
+
     <ScrollView
+        android:id="@+id/homeScroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"
@@ -14,595 +32,445 @@
         android:clipToPadding="false"
         android:scrollbars="none">
 
-        <!-- 过扫描安全边距：左右 56dp、上下 40dp（约 5%-7%） -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:clipChildren="false"
-            android:clipToPadding="false"
-            android:paddingLeft="56dp"
-            android:paddingRight="56dp"
-            android:paddingTop="40dp"
-            android:paddingBottom="56dp">
+            android:clipToPadding="false">
 
-            <!-- 暗房报头栏（Masthead） -->
+            <!-- ================= 第一屏：航拍极简起始页 ================= -->
             <LinearLayout
+                android:id="@+id/heroStage"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="bottom">
+                android:orientation="vertical"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:paddingLeft="56dp"
+                android:paddingRight="56dp"
+                android:paddingTop="38dp"
+                android:paddingBottom="28dp">
 
-                <FrameLayout
-                    android:layout_width="54dp"
-                    android:layout_height="54dp"
-                    android:background="@drawable/bg_logo">
-
-                    <TextView
-                        android:id="@+id/logoGlyph"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:text="鸡"
-                        android:textColor="@color/ink"
-                        android:textSize="28sp"
-                        android:textStyle="bold"
-                        android:fontFamily="sans-serif-medium"
-                        android:gravity="center" />
-
-                    <View
-                        android:layout_width="7dp"
-                        android:layout_height="7dp"
-                        android:layout_gravity="top|end"
-                        android:layout_marginTop="7dp"
-                        android:layout_marginEnd="7dp"
-                        android:background="@drawable/bg_dot_vermilion" />
-                </FrameLayout>
-
+                <!-- 顶部栏：左上时钟日期 + 右上网络与手机遥控 -->
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:layout_marginStart="20dp">
+                    android:orientation="horizontal"
+                    android:gravity="top"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
 
-                    <TextView
-                        android:id="@+id/brandTitle"
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/app_name"
-                        android:textSize="36sp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/clockTime"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="23:54"
+                            android:textSize="48sp"
+                            android:fontFamily="sans-serif-light"
+                            android:textColor="@color/ink"
+                            android:shadowColor="#80000000"
+                            android:shadowDx="0"
+                            android:shadowDy="2"
+                            android:shadowRadius="8" />
+
+                        <TextView
+                            android:id="@+id/clockDate"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="12月26日 星期六"
+                            android:textSize="15sp"
+                            android:fontFamily="sans-serif"
+                            android:textColor="#C4EFE9DD"
+                            android:layout_marginTop="2dp"
+                            android:shadowColor="#80000000"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="6" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:paddingTop="6dp">
+
+                        <!-- 网络状态微标 -->
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="44dp"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:paddingLeft="16dp"
+                            android:paddingRight="16dp"
+                            android:background="@drawable/bg_glass_pill">
+
+                            <View
+                                android:layout_width="7dp"
+                                android:layout_height="7dp"
+                                android:background="@drawable/bg_dot_online"
+                                android:layout_marginEnd="9dp" />
+
+                            <TextView
+                                android:id="@+id/lanLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Wi-Fi 已连接"
+                                android:textSize="13sp"
+                                android:fontFamily="sans-serif"
+                                android:textColor="#D6EFE9DD" />
+                        </LinearLayout>
+
+                        <!-- 手机遥控高频入口 -->
+                        <LinearLayout
+                            android:id="@+id/companionCard"
+                            android:layout_width="wrap_content"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="10dp"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:paddingLeft="16dp"
+                            android:paddingRight="18dp"
+                            android:background="@drawable/bg_glass_pill"
+                            android:focusable="true"
+                            android:clickable="true">
+
+                            <ImageView
+                                android:id="@+id/companionIcon"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:src="@drawable/ic_phone"
+                                android:tint="@color/ink"
+                                android:tintMode="src_in"
+                                android:layout_marginEnd="8dp" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/action_remote"
+                                android:textSize="14sp"
+                                android:fontFamily="sans-serif-medium"
+                                android:textColor="@color/ink" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- 留白：把暮色雪峰风景留给客厅视线 -->
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:minHeight="120dp" />
+
+                <!-- 居中悬浮搜索胶囊 -->
+                <LinearLayout
+                    android:id="@+id/searchBox"
+                    android:layout_width="860dp"
+                    android:layout_height="74dp"
+                    android:layout_gravity="center_horizontal"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:background="@drawable/bg_search_glass_idle"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:paddingLeft="22dp"
+                    android:paddingRight="12dp">
+
+                    <ImageView
+                        android:id="@+id/searchIcon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_search"
+                        android:tint="#C2EFE9DD"
+                        android:tintMode="src_in"
+                        android:layout_marginStart="4dp" />
+
+                    <EditText
+                        android:id="@+id/urlInput"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:hint="@string/search_hint"
+                        android:textColor="@color/ink"
+                        android:textColorHint="#9EEFE9DD"
+                        android:textSize="20sp"
+                        android:fontFamily="sans-serif"
+                        android:singleLine="true"
+                        android:imeOptions="actionGo"
+                        android:inputType="textUri"
+                        android:paddingLeft="16dp"
+                        android:paddingRight="12dp"
+                        android:nextFocusRight="@+id/voiceBtn" />
+
+                    <ImageButton
+                        android:id="@+id/voiceBtn"
+                        android:layout_width="50dp"
+                        android:layout_height="50dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="@drawable/bg_voice_btn"
+                        android:src="@drawable/ic_mic"
+                        android:tint="@color/ink"
+                        android:tintMode="src_in"
+                        android:padding="14dp"
+                        android:contentDescription="@string/voice_search"
+                        android:focusable="true"
+                        android:clickable="true"
+                        android:nextFocusLeft="@+id/urlInput"
+                        android:nextFocusRight="@+id/goBtn" />
+
+                    <Button
+                        android:id="@+id/goBtn"
+                        android:layout_width="116dp"
+                        android:layout_height="50dp"
+                        android:background="@drawable/bg_btn_primary"
+                        android:text="@string/go"
+                        android:textSize="17sp"
+                        android:textStyle="bold"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.02"
+                        android:textColor="@color/ink_on_accent"
+                        android:nextFocusLeft="@+id/voiceBtn" />
+                </LinearLayout>
+
+                <!-- 当前焦点 Dock 名称提示（随焦点切换） -->
+                <TextView
+                    android:id="@+id/dockActiveLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="34dp"
+                    android:layout_marginBottom="14dp"
+                    android:text="@string/my_bookmarks"
+                    android:textSize="19sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/ink"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:shadowColor="#99000000"
+                    android:shadowDx="0"
+                    android:shadowDy="2"
+                    android:shadowRadius="8" />
+
+                <!-- 居中悬浮暗磨砂 Dock -->
+                <FrameLayout
+                    android:id="@+id/dockContainer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:background="@drawable/bg_dock_glass"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:paddingTop="14dp"
+                    android:paddingBottom="14dp">
+
+                    <HorizontalScrollView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:id="@+id/bookmarkRow"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:clipChildren="false"
+                            android:clipToPadding="false" />
+                    </HorizontalScrollView>
+                </FrameLayout>
+
+                <!-- 底部极简信息栏 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="28dp">
+
+                    <TextView
+                        android:id="@+id/verLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="鸡仔浏览器 · 暮色雪峰"
+                        android:textSize="13sp"
+                        android:fontFamily="sans-serif"
+                        android:textColor="#8CEFE9DD" />
+
+                    <TextView
+                        android:id="@+id/scrollCue"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="↓ 历史记录与管理"
+                        android:textSize="13sp"
+                        android:fontFamily="sans-serif"
+                        android:textColor="#78EFE9DD" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="OK 打开 · 长按整理"
+                        android:textSize="13sp"
+                        android:fontFamily="sans-serif"
+                        android:textColor="#8CEFE9DD" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ================= 第二屏：按 ↓ 展开暗房历史与管理 ================= -->
+            <LinearLayout
+                android:id="@+id/shelfStage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@color/bg"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:paddingLeft="56dp"
+                android:paddingRight="56dp"
+                android:paddingTop="38dp"
+                android:paddingBottom="64dp">
+
+                <!-- 历史记录标题 + 清空历史按钮 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="HISTORY"
+                        android:textSize="12sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.08"
+                        android:textColor="@color/faint"
+                        android:layout_marginEnd="12dp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/history"
+                        android:textSize="26sp"
                         android:textStyle="bold"
                         android:fontFamily="sans-serif-medium"
                         android:letterSpacing="0.01"
                         android:textColor="@color/ink" />
 
                     <TextView
-                        android:id="@+id/verLabel"
+                        android:id="@+id/historyCount"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/app_tagline"
-                        android:textSize="14sp"
+                        android:textSize="13sp"
                         android:fontFamily="sans-serif"
-                        android:textColor="@color/muted"
-                        android:layout_marginTop="3dp" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/lanLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textSize="13sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.04"
-                    android:textColor="@color/faint"
-                    android:paddingBottom="4dp" />
-            </LinearLayout>
-
-            <!-- 中枢搜索光圈（Command Aperture） -->
-            <LinearLayout
-                android:id="@+id/searchBox"
-                android:layout_width="match_parent"
-                android:layout_height="88dp"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:background="@drawable/bg_search_idle"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:layout_marginTop="32dp"
-                android:paddingLeft="24dp"
-                android:paddingRight="14dp">
-
-                <ImageView
-                    android:id="@+id/searchIcon"
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
-                    android:src="@drawable/ic_search"
-                    android:tint="@color/muted"
-                    android:tintMode="src_in"
-                    android:layout_marginStart="6dp" />
-
-                <EditText
-                    android:id="@+id/urlInput"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:background="@null"
-                    android:hint="@string/search_hint"
-                    android:textColor="@color/ink"
-                    android:textColorHint="@color/faint"
-                    android:textSize="23sp"
-                    android:singleLine="true"
-                    android:imeOptions="actionGo"
-                    android:inputType="textUri"
-                    android:paddingLeft="18dp"
-                    android:paddingRight="16dp"
-                    android:nextFocusRight="@+id/voiceBtn" />
-
-                <ImageButton
-                    android:id="@+id/voiceBtn"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp"
-                    android:layout_marginEnd="10dp"
-                    android:background="@drawable/bg_voice_btn"
-                    android:src="@drawable/ic_mic"
-                    android:tint="@color/ink"
-                    android:tintMode="src_in"
-                    android:padding="17dp"
-                    android:contentDescription="@string/voice_search"
-                    android:focusable="true"
-                    android:clickable="true"
-                    android:nextFocusLeft="@+id/urlInput"
-                    android:nextFocusRight="@+id/goBtn" />
-
-                <Button
-                    android:id="@+id/goBtn"
-                    android:layout_width="164dp"
-                    android:layout_height="60dp"
-                    android:background="@drawable/bg_btn_primary"
-                    android:text="@string/go"
-                    android:textSize="21sp"
-                    android:textStyle="bold"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.02"
-                    android:textColor="@color/ink_on_accent"
-                    android:nextFocusLeft="@+id/voiceBtn" />
-            </LinearLayout>
-
-            <!-- 策展式快捷操作轨（非对称节奏，零彩色方底块，严格保留原焦点顺序） -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:layout_marginTop="24dp">
-
-                <!-- 01 手机遥控 -->
-                <LinearLayout
-                    android:id="@+id/companionCard"
-                    android:layout_width="0dp"
-                    android:layout_height="88dp"
-                    android:layout_weight="1.25"
-                    android:layout_marginEnd="12dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingLeft="20dp"
-                    android:paddingRight="20dp"
-                    android:background="@drawable/bg_card"
-                    android:focusable="true"
-                    android:clickable="true">
-
-                    <TextView
-                        android:id="@+id/companionIdx"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="01"
-                        android:textSize="12sp"
-                        android:fontFamily="sans-serif-medium"
-                        android:letterSpacing="0.06"
                         android:textColor="@color/faint"
-                        android:layout_marginEnd="14dp" />
+                        android:layout_marginStart="14dp" />
 
-                    <ImageView
-                        android:id="@+id/companionIcon"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_phone"
-                        android:tint="@color/ink"
-                        android:tintMode="src_in"
-                        android:layout_marginEnd="14dp" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
 
                     <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/action_remote"
-                            android:textSize="20sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/ink"
-                            android:maxLines="1" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/action_remote_desc"
-                            android:textSize="13sp"
-                            android:textColor="@color/muted"
-                            android:maxLines="1"
-                            android:ellipsize="end"
-                            android:layout_marginTop="2dp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- 02 添加书签 -->
-                <LinearLayout
-                    android:id="@+id/addCard"
-                    android:layout_width="0dp"
-                    android:layout_height="88dp"
-                    android:layout_weight="1.0"
-                    android:layout_marginEnd="12dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingLeft="18dp"
-                    android:paddingRight="18dp"
-                    android:background="@drawable/bg_card"
-                    android:focusable="true"
-                    android:clickable="true">
-
-                    <TextView
-                        android:id="@+id/addIdx"
+                        android:id="@+id/clearCard"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="02"
-                        android:textSize="12sp"
-                        android:fontFamily="sans-serif-medium"
-                        android:letterSpacing="0.06"
-                        android:textColor="@color/faint"
-                        android:layout_marginEnd="12dp" />
+                        android:layout_height="44dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingLeft="18dp"
+                        android:paddingRight="20dp"
+                        android:background="@drawable/bg_capsule"
+                        android:focusable="true"
+                        android:clickable="true">
 
-                    <ImageView
-                        android:id="@+id/addIcon"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:src="@drawable/ic_star"
-                        android:tint="@color/ink"
-                        android:tintMode="src_in"
-                        android:layout_marginEnd="12dp" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                        <ImageView
+                            android:id="@+id/clearIcon"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:src="@drawable/ic_trash"
+                            android:tint="@color/muted"
+                            android:tintMode="src_in"
+                            android:layout_marginEnd="8dp" />
 
                         <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/action_add"
-                            android:textSize="19sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/ink"
-                            android:maxLines="1" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/action_add_desc"
-                            android:textSize="13sp"
-                            android:textColor="@color/muted"
-                            android:maxLines="1"
-                            android:ellipsize="end"
-                            android:layout_marginTop="2dp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- 03 清空历史 -->
-                <LinearLayout
-                    android:id="@+id/clearCard"
-                    android:layout_width="0dp"
-                    android:layout_height="88dp"
-                    android:layout_weight="0.95"
-                    android:layout_marginEnd="12dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingLeft="18dp"
-                    android:paddingRight="18dp"
-                    android:background="@drawable/bg_card"
-                    android:focusable="true"
-                    android:clickable="true">
-
-                    <TextView
-                        android:id="@+id/clearIdx"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="03"
-                        android:textSize="12sp"
-                        android:fontFamily="sans-serif-medium"
-                        android:letterSpacing="0.06"
-                        android:textColor="@color/faint"
-                        android:layout_marginEnd="12dp" />
-
-                    <ImageView
-                        android:id="@+id/clearIcon"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:src="@drawable/ic_trash"
-                        android:tint="@color/ink"
-                        android:tintMode="src_in"
-                        android:layout_marginEnd="12dp" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
+                            android:id="@+id/clearText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/action_clear"
-                            android:textSize="19sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/ink"
-                            android:maxLines="1" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/action_clear_desc"
-                            android:textSize="13sp"
-                            android:textColor="@color/muted"
-                            android:maxLines="1"
-                            android:ellipsize="end"
-                            android:layout_marginTop="2dp" />
+                            android:textSize="14sp"
+                            android:fontFamily="sans-serif-medium"
+                            android:textColor="@color/muted" />
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- 04 视频源 -->
-                <LinearLayout
-                    android:id="@+id/videoCard"
-                    android:layout_width="0dp"
-                    android:layout_height="88dp"
-                    android:layout_weight="1.15"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingLeft="20dp"
-                    android:paddingRight="20dp"
-                    android:background="@drawable/bg_card"
-                    android:focusable="true"
-                    android:clickable="true">
-
-                    <TextView
-                        android:id="@+id/videoIdx"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="04"
-                        android:textSize="12sp"
-                        android:fontFamily="sans-serif-medium"
-                        android:letterSpacing="0.06"
-                        android:textColor="@color/faint"
-                        android:layout_marginEnd="12dp" />
-
-                    <ImageView
-                        android:id="@+id/videoIcon"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:src="@drawable/ic_video"
-                        android:tint="@color/ink"
-                        android:tintMode="src_in"
-                        android:layout_marginEnd="12dp" />
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp"
+                    android:scrollbars="none">
 
                     <LinearLayout
+                        android:id="@+id/historyRow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:clipChildren="false" />
+                </HorizontalScrollView>
+
+                <LinearLayout
+                    android:id="@+id/emptyHistory"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:background="@drawable/bg_card"
+                    android:paddingLeft="26dp"
+                    android:paddingRight="26dp"
+                    android:paddingTop="20dp"
+                    android:paddingBottom="20dp">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/ic_empty"
+                        android:tint="@color/faint"
+                        android:tintMode="src_in"
+                        android:layout_marginEnd="16dp" />
+
+                    <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/action_video"
-                            android:textSize="20sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/ink"
-                            android:maxLines="1" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/action_video_desc"
-                            android:textSize="13sp"
-                            android:textColor="@color/muted"
-                            android:maxLines="1"
-                            android:ellipsize="end"
-                            android:layout_marginTop="2dp" />
-                    </LinearLayout>
+                        android:text="@string/empty_history"
+                        android:textSize="16sp"
+                        android:textColor="@color/muted" />
                 </LinearLayout>
-            </LinearLayout>
-
-            <!-- 书签：暗房索引画板 -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="40dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="BOOKMARKS"
-                    android:textSize="12sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.08"
-                    android:textColor="@color/accent"
-                    android:layout_marginEnd="12dp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/my_bookmarks"
-                    android:textSize="26sp"
-                    android:textStyle="bold"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.01"
-                    android:textColor="@color/ink" />
-
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1" />
-
-                <TextView
-                    android:id="@+id/bookmarkCount"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textSize="13sp"
-                    android:fontFamily="sans-serif"
-                    android:textColor="@color/faint" />
-            </LinearLayout>
-
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
-                android:scrollbars="none">
-
-                <LinearLayout
-                    android:id="@+id/bookmarkRow"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:clipChildren="false" />
-            </HorizontalScrollView>
-
-            <LinearLayout
-                android:id="@+id/emptyBookmark"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:background="@drawable/bg_card"
-                android:paddingLeft="26dp"
-                android:paddingRight="26dp"
-                android:paddingTop="22dp"
-                android:paddingBottom="22dp">
-
-                <ImageView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:src="@drawable/ic_empty"
-                    android:tint="@color/faint"
-                    android:tintMode="src_in"
-                    android:layout_marginEnd="18dp" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/empty_bookmark"
-                    android:textSize="16sp"
-                    android:textColor="@color/muted"
-                    android:lineSpacingExtra="4dp" />
-            </LinearLayout>
-
-            <!-- 历史记录：暗房场记条 -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="34dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="HISTORY"
-                    android:textSize="12sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.08"
-                    android:textColor="@color/faint"
-                    android:layout_marginEnd="12dp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/history"
-                    android:textSize="26sp"
-                    android:textStyle="bold"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.01"
-                    android:textColor="@color/ink" />
-
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1" />
-
-                <TextView
-                    android:id="@+id/historyCount"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textSize="13sp"
-                    android:fontFamily="sans-serif"
-                    android:textColor="@color/faint" />
-            </LinearLayout>
-
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
-                android:scrollbars="none">
-
-                <LinearLayout
-                    android:id="@+id/historyRow"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:clipChildren="false" />
-            </HorizontalScrollView>
-
-            <LinearLayout
-                android:id="@+id/emptyHistory"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:background="@drawable/bg_card"
-                android:paddingLeft="26dp"
-                android:paddingRight="26dp"
-                android:paddingTop="20dp"
-                android:paddingBottom="20dp">
-
-                <ImageView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:src="@drawable/ic_empty"
-                    android:tint="@color/faint"
-                    android:tintMode="src_in"
-                    android:layout_marginEnd="18dp" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/empty_history"
-                    android:textSize="16sp"
-                    android:textColor="@color/muted" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>
-</com.jizai.tvbrowser.DarkroomStageLayout>
+</FrameLayout>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 航拍暗房遮罩：顶部微压保证时钟清晰，中上透出雪峰暮色，底部平滑汇入 #06070A 暗房 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="#6606070A"
+        android:centerColor="#2E06070A"
+        android:centerY="0.42"
+        android:endColor="#F506070A" />
+</shape>

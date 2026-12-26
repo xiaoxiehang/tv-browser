@@ -1,54 +1,135 @@
 package com.jizai.tvbrowser
 
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.LinearInterpolator
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-/** 首页（暗房聚光）：报头栏 + 中枢搜索光圈 + 策展操作轨 + 书签索引画板 + 历史场记条 */
+/**
+ * 融合版首页（航拍极简首屏 + 暗房沉浸历史区）：
+ * - 第一屏：暗调暮色雪峰壁纸（微幅呼吸动效）+ 左上实时时钟 + 右上网络与手机遥控 + 居中暗磨砂搜索 + 底部 Dock
+ * - 第二屏（按 ↓ 展开）：暗房历史记录场记条 + 清空历史
+ */
 class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
 
     private val store = act.store
     private val d = act.resources.displayMetrics.density
     val root: View = LayoutInflater.from(act).inflate(R.layout.view_home, parent, false)
-    private val stage: DarkroomStageLayout = root.findViewById(R.id.homeStage)
+
+    private val aerialBg: ImageView = root.findViewById(R.id.aerialBg)
+    private val heroStage: View = root.findViewById(R.id.heroStage)
+    private val clockTime: TextView = root.findViewById(R.id.clockTime)
+    private val clockDate: TextView = root.findViewById(R.id.clockDate)
     private val urlInput: EditText = root.findViewById(R.id.urlInput)
     private val searchBox: View = root.findViewById(R.id.searchBox)
     private val searchIcon: ImageView = root.findViewById(R.id.searchIcon)
+    private val dockActiveLabel: TextView = root.findViewById(R.id.dockActiveLabel)
     private val bookmarkRow: LinearLayout = root.findViewById(R.id.bookmarkRow)
     private val historyRow: LinearLayout = root.findViewById(R.id.historyRow)
-    private val emptyBookmark: View = root.findViewById(R.id.emptyBookmark)
     private val emptyHistory: View = root.findViewById(R.id.emptyHistory)
-    private val bookmarkCount: TextView = root.findViewById(R.id.bookmarkCount)
     private val historyCount: TextView = root.findViewById(R.id.historyCount)
+    private val scrollCue: TextView = root.findViewById(R.id.scrollCue)
+
+    private val clockHandler = Handler(Looper.getMainLooper())
+    private val timeFmt = SimpleDateFormat("HH:mm", Locale.CHINA)
+    private val dateFmt = SimpleDateFormat("M月d日 EEEE", Locale.CHINA)
+    private var bgAnim: ObjectAnimator? = null
+
+    /** 克制的暗调低饱和品牌色微光（用于 Dock 书签字母圆标，避免高饱和色块） */
+    private val dockAccentTints = intArrayOf(
+        0xFFE86A82.toInt(), // 柔玫粉
+        0xFF6BA6FF.toInt(), // 雾海蓝
+        0xFF62C894.toInt(), // 松林绿
+        0xFFF2AA5A.toInt(), // 暖琥珀
+        0xFFB58EFF.toInt(), // 暮色紫
+        0xFF5FCAC0.toInt()  // 青岚色
+    )
+
+    private val clockTicker = object : Runnable {
+        override fun run() {
+            updateClock()
+            clockHandler.postDelayed(this, 15_000L)
+        }
+    }
 
     private fun dp(n: Int) = (n * d).toInt()
 
     init {
         parent.addView(root)
 
+        val ver = versionName()
         root.findViewById<TextView>(R.id.verLabel).text =
-            "${act.getString(R.string.app_tagline)} · v${versionName()}"
+            if (ver.isNotBlank()) "鸡仔浏览器 v$ver · 暮色雪峰" else "鸡仔浏览器 · 暮色雪峰"
+        val ip = act.companion.lanIp
         root.findViewById<TextView>(R.id.lanLabel).text =
-            "LAN  ${act.companion.lanIp}"
+            if (ip.isNotBlank()) "Wi-Fi · $ip" else "Wi-Fi 已连接"
 
+        // 按电视实际视口高度锁定第一屏最小高度，并按比例居中搜索胶囊宽度（兼顾 xhdpi 960dp 与 mdpi 1920dp）
+        root.post {
+            if (root.height > 0) {
+                heroStage.minimumHeight = root.height
+            }
+            if (root.width > 0) {
+                val targetW = (root.width * 0.50f).toInt()
+                    .coerceIn(dp(600), dp(900))
+                    .coerceAtMost(root.width - dp(112))
+                val lp = searchBox.layoutParams
+                if (lp.width != targetW) {
+                    lp.width = targetW
+                    searchBox.layoutParams = lp
+                }
+            }
+        }
+
+        // 时钟与微幅呼吸动效随挂载生命周期启停
+        updateClock()
+        root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                clockHandler.removeCallbacks(clockTicker)
+                clockHandler.post(clockTicker)
+                startBackdropDrift()
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                clockHandler.removeCallbacks(clockTicker)
+                bgAnim?.cancel()
+                bgAnim = null
+            }
+        })
+        if (root.isAttachedToWindow) {
+            clockHandler.post(clockTicker)
+            startBackdropDrift()
+        }
+
+        // 搜索框与按钮
         urlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO) { go(); true } else false
         }
         urlInput.setOnFocusChangeListener { _, hasFocus ->
             searchBox.setBackgroundResource(
-                if (hasFocus) R.drawable.bg_search_focus else R.drawable.bg_search_idle
+                if (hasFocus) R.drawable.bg_search_focus else R.drawable.bg_search_glass_idle
             )
-            searchIcon.setColorFilter(act.getColor(if (hasFocus) R.color.accent else R.color.muted))
-            if (hasFocus) stage.focusOn(searchBox)
+            searchIcon.setColorFilter(
+                if (hasFocus) act.getColor(R.color.accent) else 0xC2EFE9DD.toInt()
+            )
         }
 
         val goBtn = root.findViewById<View>(R.id.goBtn)
@@ -61,12 +142,27 @@ class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
         }
         voiceBtn.setOnClickListener { startVoice() }
 
-        bindActionBar(R.id.companionCard, R.id.companionIdx, R.id.companionIcon) { QrDialog.show(act) }
-        bindActionBar(R.id.addCard, R.id.addIdx, R.id.addIcon) { showAddDialog() }
-        bindActionBar(R.id.clearCard, R.id.clearIdx, R.id.clearIcon) {
+        // 右上「手机遥控」高频入口
+        val companionCard = root.findViewById<View>(R.id.companionCard)
+        val companionIcon = root.findViewById<ImageView>(R.id.companionIcon)
+        FocusKit.lift(companionCard, 1.05f) { focused ->
+            companionIcon.setColorFilter(act.getColor(if (focused) R.color.accent else R.color.ink))
+        }
+        companionCard.setOnClickListener { QrDialog.show(act) }
+
+        // 第二屏「清空历史」胶囊
+        val clearCard = root.findViewById<View>(R.id.clearCard)
+        val clearIcon = root.findViewById<ImageView>(R.id.clearIcon)
+        val clearText = root.findViewById<TextView>(R.id.clearText)
+        FocusKit.lift(clearCard, 1.05f) { focused ->
+            val c = act.getColor(if (focused) R.color.accent else R.color.muted)
+            clearIcon.setColorFilter(c)
+            clearText.setTextColor(c)
+        }
+        clearCard.setOnClickListener {
             DarkroomDialog.show(
                 ctx = act,
-                eyebrow = "HISTORY // CLEAR",
+                eyebrow = "HISTORY · CLEAR",
                 title = "清空历史记录？",
                 message = "将删除全部浏览记录，书签不受影响。",
                 positiveText = "清空",
@@ -78,20 +174,31 @@ class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
                 negativeText = "取消"
             )
         }
-        bindActionBar(R.id.videoCard, R.id.videoIdx, R.id.videoIcon) { act.showVideoSources() }
 
         refresh()
     }
 
-    private fun bindActionBar(cardId: Int, idxId: Int, iconId: Int, onClick: () -> Unit) {
-        val card = root.findViewById<View>(cardId)
-        val idx = root.findViewById<TextView>(idxId)
-        val icon = root.findViewById<ImageView>(iconId)
-        FocusKit.lift(card, 1.035f) { focused ->
-            idx.setTextColor(act.getColor(if (focused) R.color.accent else R.color.faint))
-            icon.setColorFilter(act.getColor(if (focused) R.color.accent else R.color.ink))
+    private fun updateClock() {
+        val now = Date()
+        clockTime.text = timeFmt.format(now)
+        clockDate.text = dateFmt.format(now)
+    }
+
+    /** 极慢微幅呼吸缩放（1.0 → 1.055 / 26 秒），硬件合成层零卡顿 */
+    private fun startBackdropDrift() {
+        if (bgAnim != null) return
+        aerialBg.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        bgAnim = ObjectAnimator.ofPropertyValuesHolder(
+            aerialBg,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1.0f, 1.055f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.0f, 1.055f)
+        ).apply {
+            duration = 26_000L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = LinearInterpolator()
+            start()
         }
-        card.setOnClickListener { onClick() }
     }
 
     private fun versionName(): String = try {
@@ -111,14 +218,56 @@ class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
         }
     }
 
+    private fun setDockLabel(text: String) {
+        if (dockActiveLabel.text == text) return
+        dockActiveLabel.animate().cancel()
+        dockActiveLabel.alpha = 0.45f
+        dockActiveLabel.text = text
+        dockActiveLabel.animate().alpha(1f).setDuration(140L).start()
+    }
+
     fun refresh() {
         val bms = store.list()
         bookmarkRow.removeAllViews()
-        bms.forEachIndexed { idx, b ->
-            bookmarkRow.addView(makeBookmarkCard(b, idx))
+
+        bms.forEach { b ->
+            bookmarkRow.addView(makeBookmarkDockTile(b))
         }
-        emptyBookmark.visibility = if (bms.isEmpty()) View.VISIBLE else View.GONE
-        bookmarkCount.text = if (bms.isEmpty()) "" else String.format("%02d 个", bms.size)
+
+        if (bms.isNotEmpty()) {
+            // 书签与功能入口间的极淡竖分隔线
+            bookmarkRow.addView(View(act).apply {
+                setBackgroundColor(0x24EFE9DD)
+                layoutParams = LinearLayout.LayoutParams(dp(1).coerceAtLeast(1), dp(46)).apply {
+                    setMargins(dp(10), 0, dp(10), 0)
+                }
+            })
+        }
+
+        // Dock 常驻入口：视频源 + 添加书签
+        bookmarkRow.addView(
+            makeUtilityDockTile(
+                iconRes = R.drawable.ic_video,
+                label = act.getString(R.string.action_video),
+                activeText = "${act.getString(R.string.action_video)}  ·  ${act.getString(R.string.action_video_desc)}",
+                tintColor = act.getColor(R.color.accent)
+            ) { act.showVideoSources() }
+        )
+        bookmarkRow.addView(
+            makeUtilityDockTile(
+                iconRes = R.drawable.ic_add,
+                label = "添加",
+                activeText = "${act.getString(R.string.action_add)}  ·  ${act.getString(R.string.action_add_desc)}",
+                tintColor = act.getColor(R.color.ink)
+            ) { showAddDialog() }
+        )
+
+        dockActiveLabel.text = if (bms.isNotEmpty()) {
+            val first = bms.first()
+            "${first.title.ifBlank { first.url }}  ·  ${domainOf(first.url)}"
+        } else {
+            "点「添加」收藏常用网站，或直接搜索"
+        }
 
         val his = store.history()
         historyRow.removeAllViews()
@@ -127,85 +276,64 @@ class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
         }
         emptyHistory.visibility = if (his.isEmpty()) View.VISIBLE else View.GONE
         historyCount.text = if (his.isEmpty()) "" else String.format("%02d 条", his.size)
+        scrollCue.text = if (his.isEmpty()) "↓ 历史记录与管理" else "↓ 历史记录（${his.size}）"
     }
 
-    /** 暗房书签索引画板：抛弃彩虹色块，采用编号 + 宋体感水印字 + 暖白标题 + 等宽域名 */
-    private fun makeBookmarkCard(b: Bookmark, index: Int): View {
-        val card = LinearLayout(act).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.bg_card)
-            isFocusable = true
-            isClickable = true
-            setPadding(dp(22), dp(18), dp(22), dp(18))
-        }
-        card.layoutParams = LinearLayout.LayoutParams(dp(284), dp(134)).apply {
-            setMargins(0, dp(4), dp(14), dp(4))
-        }
-
+    /** Dock 书签方砖：深色半透明磨砂底 + 低饱和微光圆标字母 + 底部微标签 */
+    private fun makeBookmarkDockTile(b: Bookmark): View {
         val title = b.title.ifBlank { b.url }
         val domain = domainOf(b.url)
         val letter = title.firstOrNull()?.toString()?.uppercase() ?: "·"
+        val tint = dockAccentTints[(domain.hashCode() and Int.MAX_VALUE) % dockAccentTints.size]
+        val softBg = (tint and 0x00FFFFFF) or 0x26000000
 
-        val topRow = LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+        val tile = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.bg_dock_tile)
+            isFocusable = true
+            isClickable = true
+            setPadding(dp(8), dp(12), dp(8), dp(10))
+        }
+        tile.layoutParams = LinearLayout.LayoutParams(dp(98), dp(98)).apply {
+            setMargins(dp(7), dp(4), dp(7), dp(4))
         }
 
-        val numTv = TextView(act).apply {
-            text = String.format("%02d", index + 1)
-            textSize = 12f
-            setTextColor(act.getColor(R.color.faint))
-            FocusKit.applyMonoLabel(this, 0.16f)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val monoTv = TextView(act).apply {
+        val badge = TextView(act).apply {
             text = letter
             textSize = 24f
-            setTextColor(0xFF423D36.toInt())
-            FocusKit.applySerifDisplay(this, 0.04f)
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD), Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(tint)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(softBg)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         }
-        topRow.addView(numTv)
-        topRow.addView(monoTv)
-        card.addView(topRow)
+        tile.addView(badge)
 
-        // 撑开底部空间
-        card.addView(View(act).apply {
-            layoutParams = LinearLayout.LayoutParams(1, 0, 1f)
-        })
-
-        card.addView(TextView(act).apply {
+        val nameTv = TextView(act).apply {
             text = title
-            textSize = 20f
-            setTextColor(act.getColor(R.color.ink))
-            setTypeface(typeface, Typeface.BOLD)
+            textSize = 12f
+            setTextColor(0xC8EFE9DD.toInt())
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-        })
+            gravity = Gravity.CENTER
+            setPadding(dp(2), dp(7), dp(2), 0)
+        }
+        tile.addView(nameTv)
 
-        card.addView(TextView(act).apply {
-            text = domain
-            textSize = 13f
-            setTextColor(act.getColor(R.color.muted))
-            FocusKit.applyMonoLabel(this, 0.04f)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, dp(4), 0, 0)
-        })
-
-        FocusKit.lift(card, 1.05f) { focused ->
-            numTv.setTextColor(act.getColor(if (focused) R.color.accent else R.color.faint))
-            monoTv.setTextColor(if (focused) act.getColor(R.color.accent) else 0xFF423D36.toInt())
+        FocusKit.lift(tile, 1.10f) { focused ->
+            nameTv.setTextColor(if (focused) act.getColor(R.color.ink) else 0xC8EFE9DD.toInt())
+            if (focused) setDockLabel("$title  ·  $domain")
         }
 
-        card.setOnClickListener { act.openUrl(b.url) }
-        card.setOnLongClickListener {
+        tile.setOnClickListener { act.openUrl(b.url) }
+        tile.setOnLongClickListener {
             DarkroomDialog.show(
                 ctx = act,
-                eyebrow = "BOOKMARKS // REMOVE",
+                eyebrow = "BOOKMARKS · REMOVE",
                 title = "删除书签？",
                 message = "「${title}」\n${b.url}",
                 positiveText = "删除",
@@ -218,10 +346,71 @@ class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
             )
             true
         }
-        return card
+        return tile
     }
 
-    /** 暗房历史场记条：低矮修长、左侧刻度条，与书签形成明确视觉层级区分 */
+    /** Dock 功能方砖（视频源 / 添加书签） */
+    private fun makeUtilityDockTile(
+        iconRes: Int,
+        label: String,
+        activeText: String,
+        tintColor: Int,
+        onClick: () -> Unit
+    ): View {
+        val softBg = (tintColor and 0x00FFFFFF) or 0x22000000
+        val tile = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.bg_dock_tile)
+            isFocusable = true
+            isClickable = true
+            setPadding(dp(8), dp(12), dp(8), dp(10))
+        }
+        tile.layoutParams = LinearLayout.LayoutParams(dp(98), dp(98)).apply {
+            setMargins(dp(7), dp(4), dp(7), dp(4))
+        }
+
+        val iconWrap = LinearLayout(act).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(softBg)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        }
+        val iv = ImageView(act).apply {
+            setImageResource(iconRes)
+            setColorFilter(tintColor)
+            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
+        }
+        iconWrap.addView(iv)
+        tile.addView(iconWrap)
+
+        val nameTv = TextView(act).apply {
+            text = label
+            textSize = 12f
+            setTextColor(0xC8EFE9DD.toInt())
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER
+            setPadding(dp(2), dp(7), dp(2), 0)
+        }
+        tile.addView(nameTv)
+
+        FocusKit.lift(tile, 1.10f) { focused ->
+            nameTv.setTextColor(if (focused) act.getColor(R.color.ink) else 0xC8EFE9DD.toInt())
+            if (focused) {
+                iv.setColorFilter(act.getColor(R.color.accent))
+                setDockLabel(activeText)
+            } else {
+                iv.setColorFilter(tintColor)
+            }
+        }
+        tile.setOnClickListener { onClick() }
+        return tile
+    }
+
+    /** 第二屏暗房历史场记条（无框暖墨卡片 + 左侧刻度条） */
     private fun makeHistoryCard(h: Bookmark): View {
         val card = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -259,7 +448,6 @@ class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
             text = domainOf(h.url)
             textSize = 13f
             setTextColor(act.getColor(R.color.faint))
-            FocusKit.applyMonoLabel(this, 0.04f)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setPadding(0, dp(4), 0, 0)
@@ -292,7 +480,7 @@ class HomeScreen(private val act: MainActivity, parent: ViewGroup) {
 
         DarkroomDialog.show(
             ctx = act,
-            eyebrow = "BOOKMARKS // NEW",
+            eyebrow = "BOOKMARKS · NEW",
             title = "添加书签",
             content = layout,
             positiveText = "保存",
