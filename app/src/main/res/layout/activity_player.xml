@@ -53,8 +53,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="13sp"
-                    android:fontFamily="monospace"
-                    android:letterSpacing="0.18"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.08"
                     android:textColor="@color/muted" />
             </LinearLayout>
 
@@ -64,8 +64,8 @@
                 android:layout_height="wrap_content"
                 android:textSize="32sp"
                 android:textStyle="bold"
-                android:fontFamily="serif"
-                android:letterSpacing="0.06"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.01"
                 android:textColor="@color/ink"
                 android:maxLines="1"
                 android:ellipsize="end"
@@ -77,8 +77,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textSize="13sp"
-            android:fontFamily="monospace"
-            android:letterSpacing="0.12"
+            android:fontFamily="sans-serif"
             android:textColor="@color/muted"
             android:background="@drawable/bg_capsule"
             android:paddingLeft="18dp"

@@ -46,7 +46,7 @@
                         android:textColor="@color/ink"
                         android:textSize="28sp"
                         android:textStyle="bold"
-                        android:fontFamily="serif"
+                        android:fontFamily="sans-serif-medium"
                         android:gravity="center" />
 
                     <View
@@ -72,8 +72,8 @@
                         android:text="@string/app_name"
                         android:textSize="36sp"
                         android:textStyle="bold"
-                        android:fontFamily="serif"
-                        android:letterSpacing="0.08"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.01"
                         android:textColor="@color/ink" />
 
                     <TextView
@@ -81,9 +81,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/app_tagline"
-                        android:textSize="13sp"
-                        android:fontFamily="monospace"
-                        android:letterSpacing="0.12"
+                        android:textSize="14sp"
+                        android:fontFamily="sans-serif"
                         android:textColor="@color/muted"
                         android:layout_marginTop="3dp" />
                 </LinearLayout>
@@ -93,8 +92,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="13sp"
-                    android:fontFamily="monospace"
-                    android:letterSpacing="0.14"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.04"
                     android:textColor="@color/faint"
                     android:paddingBottom="4dp" />
             </LinearLayout>
@@ -163,7 +162,8 @@
                     android:text="@string/go"
                     android:textSize="21sp"
                     android:textStyle="bold"
-                    android:letterSpacing="0.08"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.02"
                     android:textColor="@color/ink_on_accent"
                     android:nextFocusLeft="@+id/voiceBtn" />
             </LinearLayout>
@@ -198,8 +198,8 @@
                         android:layout_height="wrap_content"
                         android:text="01"
                         android:textSize="12sp"
-                        android:fontFamily="monospace"
-                        android:letterSpacing="0.16"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.06"
                         android:textColor="@color/faint"
                         android:layout_marginEnd="14dp" />
 
@@ -260,8 +260,8 @@
                         android:layout_height="wrap_content"
                         android:text="02"
                         android:textSize="12sp"
-                        android:fontFamily="monospace"
-                        android:letterSpacing="0.16"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.06"
                         android:textColor="@color/faint"
                         android:layout_marginEnd="12dp" />
 
@@ -322,8 +322,8 @@
                         android:layout_height="wrap_content"
                         android:text="03"
                         android:textSize="12sp"
-                        android:fontFamily="monospace"
-                        android:letterSpacing="0.16"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.06"
                         android:textColor="@color/faint"
                         android:layout_marginEnd="12dp" />
 
@@ -383,8 +383,8 @@
                         android:layout_height="wrap_content"
                         android:text="04"
                         android:textSize="12sp"
-                        android:fontFamily="monospace"
-                        android:letterSpacing="0.16"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.06"
                         android:textColor="@color/faint"
                         android:layout_marginEnd="12dp" />
 
@@ -438,10 +438,10 @@
                     android:layout_height="wrap_content"
                     android:text="BOOKMARKS"
                     android:textSize="12sp"
-                    android:fontFamily="monospace"
-                    android:letterSpacing="0.20"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.08"
                     android:textColor="@color/accent"
-                    android:layout_marginEnd="14dp" />
+                    android:layout_marginEnd="12dp" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -449,8 +449,8 @@
                     android:text="@string/my_bookmarks"
                     android:textSize="26sp"
                     android:textStyle="bold"
-                    android:fontFamily="serif"
-                    android:letterSpacing="0.06"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.01"
                     android:textColor="@color/ink" />
 
                 <View
@@ -463,8 +463,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="13sp"
-                    android:fontFamily="monospace"
-                    android:letterSpacing="0.14"
+                    android:fontFamily="sans-serif"
                     android:textColor="@color/faint" />
             </LinearLayout>
 
@@ -529,10 +528,10 @@
                     android:layout_height="wrap_content"
                     android:text="HISTORY"
                     android:textSize="12sp"
-                    android:fontFamily="monospace"
-                    android:letterSpacing="0.20"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.08"
                     android:textColor="@color/faint"
-                    android:layout_marginEnd="14dp" />
+                    android:layout_marginEnd="12dp" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -540,8 +539,8 @@
                     android:text="@string/history"
                     android:textSize="26sp"
                     android:textStyle="bold"
-                    android:fontFamily="serif"
-                    android:letterSpacing="0.06"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.01"
                     android:textColor="@color/ink" />
 
                 <View
@@ -554,8 +553,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="13sp"
-                    android:fontFamily="monospace"
-                    android:letterSpacing="0.14"
+                    android:fontFamily="sans-serif"
                     android:textColor="@color/faint" />
             </LinearLayout>
 

@@ -75,16 +75,16 @@ object FocusKit {
             .start()
     }
 
-    /** 宋体感大标题排印（零外部字体依赖：系统 Serif 加粗 + 宽松字距） */
-    fun applySerifDisplay(tv: TextView, tracking: Float = 0.08f) {
-        tv.setTypeface(Typeface.SERIF, Typeface.BOLD)
-        tv.letterSpacing = tracking
+    /** 现代无衬线大标题排印（清晰利落的 TV 无衬线粗体 + 克制字距） */
+    fun applySerifDisplay(tv: TextView, tracking: Float = 0.01f) {
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD), Typeface.BOLD)
+        tv.letterSpacing = tracking.coerceAtMost(0.02f)
     }
 
-    /** 等宽技术微标排印（胶片齿孔编号 / 暗房计时器质感） */
-    fun applyMonoLabel(tv: TextView, tracking: Float = 0.16f) {
-        tv.typeface = Typeface.MONOSPACE
-        tv.letterSpacing = tracking
+    /** 辅助信息与技术标签排印（无衬线清晰字形 + 适度字距） */
+    fun applyMonoLabel(tv: TextView, tracking: Float = 0.02f) {
+        tv.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        tv.letterSpacing = tracking.coerceAtMost(0.08f)
     }
 
     private fun findStage(v: View): DarkroomStageLayout? {
