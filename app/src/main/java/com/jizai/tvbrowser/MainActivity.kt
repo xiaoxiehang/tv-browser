@@ -50,6 +50,7 @@ class MainActivity : Activity(), CompanionListener {
     private var currentTab = -1
     private var lastTabTitles: List<String> = emptyList()
     private var lastActiveTab = -2
+    private var fullscreenLocked = false
 
     private data class PendingDownload(
         val url: String, val userAgent: String, val contentDisposition: String, val mimeType: String
@@ -61,7 +62,14 @@ class MainActivity : Activity(), CompanionListener {
 
     override fun onCreate(st: Bundle?) {
         super.onCreate(st)
+        if (Build.VERSION.SDK_INT >= 28) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         setContentView(R.layout.activity_main)
+        enableImmersiveFullscreen()
         container = findViewById(R.id.container)
         tabBarScroll = findViewById(R.id.tabBarScroll)
         tabBar = findViewById(R.id.tabBar)
@@ -73,6 +81,42 @@ class MainActivity : Activity(), CompanionListener {
         companion.start()
 
         showHome()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enableImmersiveFullscreen()
+    }
+
+    @Suppress("DEPRECATION")
+    fun enableImmersiveFullscreen() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.let { ctrl ->
+                ctrl.hide(
+                    android.view.WindowInsets.Type.statusBars() or
+                        android.view.WindowInsets.Type.navigationBars()
+                )
+                ctrl.systemBarsBehavior =
+                    android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
+        }
+    }
+
+    /** 浏览器全屏浏览或视频全屏时同步隐藏顶部标签栏 */
+    fun setFullscreenMode(fullscreen: Boolean) {
+        fullscreenLocked = fullscreen
+        updateTabBarVisibility()
+        enableImmersiveFullscreen()
     }
 
     override fun onDestroy() {
@@ -93,6 +137,7 @@ class MainActivity : Activity(), CompanionListener {
             HomeScreen(this, container)
             homeView = container.getChildAt(container.childCount - 1)
         }
+        fullscreenLocked = false
         currentTab = -1
         showOnly(homeView!!)
     }
@@ -102,6 +147,7 @@ class MainActivity : Activity(), CompanionListener {
             VideoSourceScreen(this, container)
             videoView = container.getChildAt(container.childCount - 1)
         }
+        fullscreenLocked = false
         currentTab = -1
         showOnly(videoView!!)
     }
@@ -124,6 +170,7 @@ class MainActivity : Activity(), CompanionListener {
         tab.onTabUpdate = { refreshTabBar() }
         tabs.add(tab)
         currentTab = tabs.lastIndex
+        fullscreenLocked = false
         showOnly(tab.root)
         refreshTabBar(force = true)
     }
@@ -133,6 +180,7 @@ class MainActivity : Activity(), CompanionListener {
     fun closeTab(i: Int) {
         if (i !in tabs.indices) return
         tabs.removeAt(i).destroy()
+        fullscreenLocked = false
         if (tabs.isEmpty()) {
             currentTab = -1
             showHome()
@@ -146,11 +194,19 @@ class MainActivity : Activity(), CompanionListener {
     fun switchTab(i: Int) {
         if (i !in tabs.indices || i == currentTab) return
         currentTab = i
+        fullscreenLocked = tabs[i].isFullscreenBrowsing()
         showOnly(tabs[i].root)
         refreshTabBar(force = true)
     }
 
     private fun currentBrowser(): BrowserScreen? = tabs.getOrNull(currentTab)
+
+    private fun updateTabBarVisibility() {
+        val inBrowser = currentTab in tabs.indices
+        tabBarScroll.visibility =
+            if (inBrowser && tabs.size > 1 && !fullscreenLocked) View.VISIBLE
+            else View.GONE
+    }
 
     private fun showOnly(v: View) {
         for (i in 0 until container.childCount) {
@@ -167,13 +223,12 @@ class MainActivity : Activity(), CompanionListener {
                 c.visibility = View.GONE
             }
         }
-        tabBarScroll.visibility =
-            if (v !== homeView && v !== videoView && tabs.isNotEmpty()) View.VISIBLE
-            else View.GONE
+        updateTabBarVisibility()
     }
 
-    /** 顶部暗房胶囊标签轨：激活朱红微点 + 标题 + 独立关闭键 + 新建胶囊，全部可聚焦 */
+    /** 顶部暗房胶囊标签轨：仅多标签时显示，紧凑贴顶 */
     private fun refreshTabBar(force: Boolean = false) {
+        updateTabBarVisibility()
         val titles = tabs.map { it.pageTitle().ifBlank { "新标签页" } }
         if (!force && titles == lastTabTitles && currentTab == lastActiveTab && tabBar.childCount == titles.size + 1) {
             return
@@ -190,21 +245,21 @@ class MainActivity : Activity(), CompanionListener {
                 setBackgroundResource(if (active) R.drawable.bg_capsule_active else R.drawable.bg_capsule)
                 isFocusable = true
                 isClickable = true
-                setPadding(dp(18), dp(10), dp(12), dp(10))
+                setPadding(dp(12), dp(5), dp(8), dp(5))
             }
 
             if (active) {
                 chip.addView(View(this).apply {
                     setBackgroundResource(R.drawable.bg_dot_vermilion)
-                    layoutParams = LinearLayout.LayoutParams(dp(7), dp(7)).apply {
-                        marginEnd = dp(10)
+                    layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+                        marginEnd = dp(7)
                     }
                 })
             }
 
             val titleTv = TextView(this).apply {
-                text = t.take(12)
-                textSize = 16f
+                text = t.take(14)
+                textSize = 13f
                 setTextColor(getColor(if (active) R.color.ink else R.color.muted))
                 setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
                 maxLines = 1
@@ -214,12 +269,12 @@ class MainActivity : Activity(), CompanionListener {
 
             val close = TextView(this).apply {
                 text = "×"
-                textSize = 18f
+                textSize = 15f
                 setTextColor(getColor(R.color.faint))
                 gravity = Gravity.CENTER
                 isFocusable = true
                 isClickable = true
-                setPadding(dp(12), dp(2), dp(8), dp(2))
+                setPadding(dp(8), dp(1), dp(4), dp(1))
             }
             FocusKit.lift(close, 1.15f) { focused ->
                 close.setTextColor(getColor(if (focused) R.color.accent else R.color.faint))
@@ -230,7 +285,7 @@ class MainActivity : Activity(), CompanionListener {
             chip.layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(0, 0, dp(10), 0) }
+            ).apply { setMargins(0, 0, dp(8), 0) }
             FocusKit.lift(chip, 1.04f) { focused ->
                 if (!active) {
                     titleTv.setTextColor(getColor(if (focused) R.color.ink else R.color.muted))
@@ -242,13 +297,13 @@ class MainActivity : Activity(), CompanionListener {
 
         val add = TextView(this).apply {
             text = "＋"
-            textSize = 20f
+            textSize = 16f
             setTextColor(getColor(R.color.accent))
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.bg_capsule)
             isFocusable = true
             isClickable = true
-            setPadding(dp(20), dp(8), dp(20), dp(8))
+            setPadding(dp(14), dp(4), dp(14), dp(4))
         }
         FocusKit.lift(add, 1.06f)
         add.setOnClickListener { newTab("about:blank") }

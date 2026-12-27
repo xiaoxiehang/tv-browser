@@ -45,6 +45,12 @@ class PlayerActivity : Activity() {
 
     override fun onCreate(st: Bundle?) {
         super.onCreate(st)
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         titles = intent.getStringArrayListExtra("titles") ?: emptyList()
         urls = intent.getStringArrayListExtra("urls") ?: emptyList()
         index = intent.getIntExtra("index", 0)
@@ -56,6 +62,7 @@ class PlayerActivity : Activity() {
         index = index.coerceIn(urls.indices)
 
         setContentView(R.layout.activity_player)
+        enableImmersiveFullscreen()
         playerView = findViewById(R.id.playerView)
         channelHud = findViewById(R.id.channelHud)
         channelIndex = findViewById(R.id.channelIndex)
@@ -174,6 +181,35 @@ class PlayerActivity : Activity() {
     override fun onPause() {
         super.onPause()
         player?.pause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enableImmersiveFullscreen()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun enableImmersiveFullscreen() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.let { ctrl ->
+                ctrl.hide(
+                    android.view.WindowInsets.Type.statusBars() or
+                        android.view.WindowInsets.Type.navigationBars()
+                )
+                ctrl.systemBarsBehavior =
+                    android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
+        }
     }
 
     override fun onDestroy() {

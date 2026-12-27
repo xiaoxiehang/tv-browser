@@ -168,31 +168,31 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- 留白：把暮色雪峰风景留给客厅视线 -->
+                <!-- 留白：把暮色雪峰风景留给客厅视线（大屏自动撑开，手机横屏自动收紧不裁切） -->
                 <View
                     android:layout_width="1dp"
                     android:layout_height="0dp"
                     android:layout_weight="1"
-                    android:minHeight="120dp" />
+                    android:minHeight="16dp" />
 
                 <!-- 居中悬浮搜索胶囊 -->
                 <LinearLayout
                     android:id="@+id/searchBox"
                     android:layout_width="860dp"
-                    android:layout_height="74dp"
+                    android:layout_height="62dp"
                     android:layout_gravity="center_horizontal"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
                     android:background="@drawable/bg_search_glass_idle"
                     android:clipChildren="false"
                     android:clipToPadding="false"
-                    android:paddingLeft="22dp"
-                    android:paddingRight="12dp">
+                    android:paddingLeft="20dp"
+                    android:paddingRight="10dp">
 
                     <ImageView
                         android:id="@+id/searchIcon"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
                         android:src="@drawable/ic_search"
                         android:tint="#C2EFE9DD"
                         android:tintMode="src_in"
@@ -207,25 +207,25 @@
                         android:hint="@string/search_hint"
                         android:textColor="@color/ink"
                         android:textColorHint="#9EEFE9DD"
-                        android:textSize="20sp"
+                        android:textSize="18sp"
                         android:fontFamily="sans-serif"
                         android:singleLine="true"
                         android:imeOptions="actionGo"
                         android:inputType="textUri"
-                        android:paddingLeft="16dp"
-                        android:paddingRight="12dp"
+                        android:paddingLeft="14dp"
+                        android:paddingRight="10dp"
                         android:nextFocusRight="@+id/voiceBtn" />
 
                     <ImageButton
                         android:id="@+id/voiceBtn"
-                        android:layout_width="50dp"
-                        android:layout_height="50dp"
-                        android:layout_marginEnd="8dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_marginEnd="6dp"
                         android:background="@drawable/bg_voice_btn"
                         android:src="@drawable/ic_mic"
                         android:tint="@color/ink"
                         android:tintMode="src_in"
-                        android:padding="14dp"
+                        android:padding="12dp"
                         android:contentDescription="@string/voice_search"
                         android:focusable="true"
                         android:clickable="true"
@@ -234,11 +234,11 @@
 
                     <Button
                         android:id="@+id/goBtn"
-                        android:layout_width="116dp"
-                        android:layout_height="50dp"
+                        android:layout_width="102dp"
+                        android:layout_height="44dp"
                         android:background="@drawable/bg_btn_primary"
                         android:text="@string/go"
-                        android:textSize="17sp"
+                        android:textSize="16sp"
                         android:textStyle="bold"
                         android:fontFamily="sans-serif-medium"
                         android:letterSpacing="0.02"
@@ -252,10 +252,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="34dp"
-                    android:layout_marginBottom="14dp"
+                    android:layout_marginTop="20dp"
+                    android:layout_marginBottom="10dp"
                     android:text="@string/my_bookmarks"
-                    android:textSize="19sp"
+                    android:textSize="17sp"
                     android:fontFamily="sans-serif-medium"
                     android:textColor="@color/ink"
                     android:maxLines="1"

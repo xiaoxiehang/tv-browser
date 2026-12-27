@@ -5,15 +5,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -29,16 +26,16 @@ import org.json.JSONObject
 
 /**
  * 浏览器页（纯 View，无 Fragment）：
- * - 虚拟光标：方向键移动光标，OK 在光标处点击
- * - 视频全屏：WebView customView 机制
- * - 悬浮暗房胶囊工具栏：无操作 4 秒自动隐藏，任意按键唤回
- * - 菜单与嗅探弹窗：统一暗房聚光弹窗体系
+ * - 贴顶精简地址栏：垂直排布在 WebView 上方，绝不遮挡网页；支持一键全屏浏览
+ * - 桌面视口自适应：桌面模式下按屏幕宽度等比缩放至 1280px 完整显示，避免页面过大
+ * - 虚拟光标：遥控器方向键自动唤出，触屏操作时自动隐藏
+ * - 视频全屏：WebView customView 机制并同步隐藏系统栏与标签栏
  */
 class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: String) {
 
     companion object {
         private const val STEP = 64f
-        private const val HIDE_DELAY = 4000L
+        private const val DESKTOP_VIEWPORT_W = 1280f
         private const val DESKTOP_UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         private const val FOCUS_CSS =
@@ -71,10 +68,11 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
     private val progress: ProgressBar = root.findViewById(R.id.progress)
     private val topBar: View = root.findViewById(R.id.topBar)
     private val sniffBtn: ImageButton = root.findViewById(R.id.sniffBtn)
+    private val exitFsBtn: View = root.findViewById(R.id.exitFsBtn)
     private val d = act.resources.displayMetrics.density
-    private val barInterp = DecelerateInterpolator(2.0f)
     private var mobileUa: String = ""
     private var desktopMode = true
+    private var fullscreenBrowsing = false
     private var cursorX = 0f
     private var cursorY = 0f
     private var cursorShown = false
@@ -89,6 +87,8 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
 
     /** 标签页标题变化时通知 MainActivity 刷新标签栏 */
     var onTabUpdate: (() -> Unit)? = null
+
+    fun isFullscreenBrowsing(): Boolean = fullscreenBrowsing || customView != null
 
     fun pageTitle(): String = try {
         webView.title ?: ""
@@ -118,34 +118,48 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
         )
     }
 
-    private val hideHandler = Handler(Looper.getMainLooper())
-    private val hideRunnable = Runnable { hideTopBar() }
-
     init {
         parent.addView(root)
         initWebView()
 
         val homeBtn = root.findViewById<View>(R.id.homeBtn)
+        val backBtn = root.findViewById<View>(R.id.backBtn)
+        val fullscreenBtn = root.findViewById<View>(R.id.fullscreenBtn)
         val menuBtn = root.findViewById<View>(R.id.menuBtn)
-        FocusKit.lift(homeBtn, 1.07f)
+        FocusKit.lift(homeBtn, 1.06f)
+        FocusKit.lift(backBtn, 1.08f)
         FocusKit.lift(urlBar, 1.015f)
-        FocusKit.lift(menuBtn, 1.07f)
         FocusKit.lift(sniffBtn, 1.08f)
-        homeBtn.setOnClickListener { pokeTopBar(); act.showHome() }
-        urlBar.setOnClickListener { pokeTopBar(); showUrlDialog() }
+        FocusKit.lift(fullscreenBtn, 1.06f)
+        FocusKit.lift(menuBtn, 1.06f)
+        FocusKit.lift(exitFsBtn, 1.06f)
+
+        homeBtn.setOnClickListener { act.showHome() }
+        backBtn.setOnClickListener {
+            if (!goBack()) act.showHome()
+        }
+        urlBar.setOnClickListener { showUrlDialog() }
+        sniffBtn.setOnClickListener { showSniffDialog() }
+        fullscreenBtn.setOnClickListener { setFullscreenBrowsing(true) }
         menuBtn.setOnClickListener { showMenu() }
-        sniffBtn.setOnClickListener { pokeTopBar(); showSniffDialog() }
+        exitFsBtn.setOnClickListener { setFullscreenBrowsing(false) }
+
+        // 触屏操作时自动隐藏虚拟光标，避免手机/触控屏出现多余光圈
+        webView.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_DOWN && cursorShown) {
+                hideCursor()
+            }
+            false
+        }
 
         root.isFocusableInTouchMode = true
         root.requestFocus()
         root.setOnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN) {
-                pokeTopBar()
                 handleKey(keyCode)
             } else false
         }
         webView.loadUrl(startUrl)
-        root.post { showCursor(); scheduleHide() }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -159,9 +173,12 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
             ws.displayZoomControls = false
             ws.loadWithOverviewMode = true
             ws.useWideViewPort = true
+            ws.textZoom = 100
+            ws.layoutAlgorithm = android.webkit.WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING
             mobileUa = ws.userAgentString
             ws.userAgentString = DESKTOP_UA
         }
+        applyInitialScale()
         webView.isFocusable = false
         webView.isFocusableInTouchMode = false
 
@@ -172,12 +189,17 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
                 // 新页面：清空上页嗅探到的视频（bgArmed 不清，随 castArmed 模式在 finish 时消费）
                 synchronized(detectedVideos) { detectedVideos.clear() }
                 updateSniffBtn()
-                pokeTopBar()
                 onTabUpdate?.invoke()
+            }
+
+            override fun onPageCommitVisible(view: WebView, url: String) {
+                super.onPageCommitVisible(view, url)
+                if (desktopMode) applyDesktopViewport(view)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 progress.visibility = View.GONE
+                if (desktopMode) applyDesktopViewport(view)
                 view.evaluateJavascript(FOCUS_CSS, null)
                 // 视频嗅探：JS 收集页面内 <video> 地址
                 probePageVideos()
@@ -239,6 +261,8 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
                     )
                 )
                 topBar.visibility = View.GONE
+                exitFsBtn.visibility = View.GONE
+                act.setFullscreenMode(true)
                 hideCursor()
             }
 
@@ -248,11 +272,64 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
                 customCallback?.onCustomViewHidden()
                 customCallback = null
                 if (!destroyed) {
-                    showTopBar()
-                    showCursor()
+                    applyFullscreenUi()
                 }
             }
         }
+    }
+
+    /**
+     * 桌面视口初始缩放（物理像素 / 1280 CSS px × 100）：
+     * 保证加载瞬间就按 1280px 桌面全宽等比铺满，不闪现放大；手机版 UA 恢复 0（系统自动）。
+     */
+    private fun applyInitialScale() {
+        if (!desktopMode) {
+            webView.setInitialScale(0)
+            return
+        }
+        val dm = act.resources.displayMetrics
+        val wPx = if (webView.width > 0) webView.width else maxOf(dm.widthPixels, dm.heightPixels)
+        val vwDp = wPx / d
+        if (vwDp >= DESKTOP_VIEWPORT_W) {
+            webView.setInitialScale(0)
+        } else {
+            val pct = ((wPx * 100f) / DESKTOP_VIEWPORT_W).toInt().coerceIn(50, 300)
+            webView.setInitialScale(pct)
+        }
+    }
+
+    /**
+     * 桌面视口适配：
+     * 手机横屏（~800dp）与 1080p xhdpi 电视（960dp）在桌面 UA 下会被 width=device-width 撑大。
+     * 按当前 WebView 宽度计算 1280px 完整显示所需的 initial-scale，避免页面过大溢出。
+     */
+    private fun applyDesktopViewport(view: WebView) {
+        if (destroyed) return
+        val dm = act.resources.displayMetrics
+        val wPx = if (view.width > 0) view.width else maxOf(dm.widthPixels, dm.heightPixels)
+        val vwDp = wPx / d
+        if (vwDp >= DESKTOP_VIEWPORT_W) return
+        val scale = String.format(java.util.Locale.US, "%.3f", (vwDp / DESKTOP_VIEWPORT_W).coerceIn(0.35f, 1.0f))
+        val js =
+            "(function(){" +
+                "var m=document.querySelector('meta[name=viewport]');" +
+                "if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}" +
+                "m.setAttribute('content','width=1280,initial-scale=$scale,minimum-scale=0.35,maximum-scale=3.0,user-scalable=yes');" +
+            "})()"
+        view.evaluateJavascript(js, null)
+    }
+
+    private fun setFullscreenBrowsing(fs: Boolean) {
+        fullscreenBrowsing = fs
+        applyFullscreenUi()
+    }
+
+    private fun applyFullscreenUi() {
+        if (customView != null) return
+        topBar.visibility = if (fullscreenBrowsing) View.GONE else View.VISIBLE
+        exitFsBtn.visibility = if (fullscreenBrowsing) View.VISIBLE else View.GONE
+        act.setFullscreenMode(fullscreenBrowsing)
+        if (cursorShown) root.post { placeCursor() }
     }
 
     private fun prettyUrl(url: String): String = url
@@ -260,14 +337,13 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
     fun destroy() {
         if (destroyed) return
         destroyed = true
-        hideHandler.removeCallbacks(hideRunnable)
         customView?.let { (act.window.decorView as ViewGroup).removeView(it) }
         customView = null
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.destroy()
     }
 
-    /** 返回键：视频全屏先退全屏；网页能后退就后退；否则返回 false 让 Activity 回首页 */
+    /** 返回键：视频全屏先退全屏；网页能后退就后退；全屏浏览先恢复顶栏；否则回首页 */
     fun goBack(): Boolean {
         if (customView != null) {
             webView.webChromeClient?.onHideCustomView()
@@ -277,46 +353,11 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
             webView.goBack()
             return true
         }
-        return false
-    }
-
-    // ---------- 悬浮工具栏自动隐藏 ----------
-    private fun pokeTopBar() {
-        if (destroyed || customView != null) return
-        showTopBar()
-        scheduleHide()
-    }
-
-    private fun showTopBar() {
-        if (topBar.visibility != View.VISIBLE) {
-            topBar.animate().cancel()
-            topBar.visibility = View.VISIBLE
-            topBar.alpha = 0f
-            topBar.translationY = -28f
-            topBar.animate()
-                .alpha(1f)
-                .translationY(0f)
-                .setDuration(220L)
-                .setInterpolator(barInterp)
-                .start()
+        if (fullscreenBrowsing) {
+            setFullscreenBrowsing(false)
+            return true
         }
-    }
-
-    private fun hideTopBar() {
-        if (destroyed || customView != null || topBar.visibility != View.VISIBLE) return
-        topBar.animate().cancel()
-        topBar.animate()
-            .alpha(0f)
-            .translationY(-28f)
-            .setDuration(240L)
-            .setInterpolator(barInterp)
-            .withEndAction { topBar.visibility = View.GONE }
-            .start()
-    }
-
-    private fun scheduleHide() {
-        hideHandler.removeCallbacks(hideRunnable)
-        hideHandler.postDelayed(hideRunnable, HIDE_DELAY)
+        return false
     }
 
     // ---------- 虚拟光标 ----------
@@ -338,8 +379,8 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
 
     private fun placeCursor() {
         val half = 28 * d
-        cursor.x = cursorX - half
-        cursor.y = cursorY - half
+        cursor.x = webView.left + cursorX - half
+        cursor.y = webView.top + cursorY - half
     }
 
     private fun moveCursor(dx: Float, dy: Float) {
@@ -401,7 +442,7 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
         }
         dlg = DarkroomDialog.show(
             ctx = act,
-            eyebrow = "NAVIGATION // URL",
+            eyebrow = "NAVIGATION · URL",
             title = "打开网址",
             content = et,
             widthDp = 620,
@@ -415,17 +456,19 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
         )
     }
 
-    /** 暗房大按钮菜单（完整保留 11 项功能） */
+    /** 暗房大按钮菜单 */
     private fun showMenu() {
-        pokeTopBar()
+        val fsItem = if (fullscreenBrowsing) "退出全屏（显示顶栏）" else "全屏浏览（隐藏顶栏）"
         val uaItem = if (desktopMode) "切换 UA：手机版" else "切换 UA：桌面版"
-        val uaSub = if (desktopMode) "CURRENT: DESKTOP" else "CURRENT: MOBILE"
+        val uaSub = if (desktopMode) "DESKTOP · 1280px" else "MOBILE"
         val defs = listOf(
+            Triple(fsItem, "", { setFullscreenBrowsing(!fullscreenBrowsing) }),
             Triple("刷新", "", { webView.reload() }),
             Triple("前进", "", { if (webView.canGoForward()) webView.goForward() }),
             Triple(uaItem, uaSub, {
                 desktopMode = !desktopMode
                 webView.settings.userAgentString = if (desktopMode) DESKTOP_UA else mobileUa
+                applyInitialScale()
                 webView.reload()
             }),
             Triple("放大", "", { webView.zoomIn() }),
@@ -446,7 +489,7 @@ class BrowserScreen(private val act: MainActivity, parent: ViewGroup, startUrl: 
 
         DarkroomDialog.showList(
             ctx = act,
-            eyebrow = "BROWSER // MENU",
+            eyebrow = "BROWSER · MENU",
             title = "菜单",
             items = defs.map { it.first to it.second },
             onSelect = { idx -> defs[idx].third.invoke() },

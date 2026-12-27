@@ -26,6 +26,7 @@
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
+            android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true">
             <intent-filter>
@@ -41,6 +42,7 @@
         <!-- 直播播放器：ExoPlayer 全屏 -->
         <activity
             android:name=".PlayerActivity"
+            android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false" />
     </application>
